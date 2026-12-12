@@ -141,6 +141,15 @@ If you use **GitHub Code Quality**, you can also publish the Cobertura report na
 go install github.com/saintedlama/goship@latest
 ```
 
+Go 1.24+ can also pin GoShip as a module tool, so every developer and CI job uses the same version:
+
+```bash
+go get -tool github.com/saintedlama/goship@latest
+go tool goship
+```
+
+This adds a `tool` directive to `go.mod`. `go install tool` installs every tool in the module into `$GOBIN`, and `go get -u tool` updates them together. No global install and no `tools.go` file are needed.
+
 Releases also attach prebuilt binaries for Linux, macOS, and Windows (`amd64` and `arm64`) with a `checksums.txt` file.
 
 **2. Run it in any Go module** (about 1 minute):
@@ -150,7 +159,7 @@ cd your-go-project
 goship
 ```
 
-GoShip runs `go test ./...` with statement coverage, prints live per-package results, then a Tests and a Statement Coverage section, each as a header, details, and a summary.
+If you pinned GoShip with `go get -tool`, run `go tool goship` instead. GoShip runs `go test ./...` with statement coverage, prints live per-package results, then a Tests and a Statement Coverage section, each as a header, details, and a summary.
 
 **3. Check the exit code** (about 30 seconds). GoShip exits `0` when everything passed and `1` on test failures, a missed statement coverage gate, a build error, or a runtime error. That makes it a drop-in for scripts and Git hooks:
 
