@@ -6,8 +6,8 @@ import (
 	"github.com/saintedlama/goship/internal/tester"
 )
 
-// coverageGate reports whether a minimum coverage threshold is configured and,
-// if so, whether the measured total coverage satisfies it.
+// coverageGate reports whether a minimum statement coverage threshold is
+// configured and, if so, whether the measured total satisfies it.
 func coverageGate(d Data) (enabled, passed bool) {
 	if d.MinCoverage <= 0 || d.Coverage == nil {
 		return false, true
@@ -15,13 +15,14 @@ func coverageGate(d Data) (enabled, passed bool) {
 	return true, d.Coverage.Total >= d.MinCoverage
 }
 
-// gateText describes the coverage gate outcome, e.g. "minimum 80.0%: passed".
+// gateText describes the statement coverage gate outcome, e.g.
+// "minimum 80.0% statements: passed".
 func gateText(d Data) string {
 	_, ok := coverageGate(d)
 	if ok {
-		return fmt.Sprintf("minimum %.1f%%: passed", d.MinCoverage)
+		return fmt.Sprintf("minimum %.1f%% statements: passed", d.MinCoverage)
 	}
-	return fmt.Sprintf("minimum %.1f%%: failed (%.1f%% measured)", d.MinCoverage, d.Coverage.Total)
+	return fmt.Sprintf("minimum %.1f%% statements: failed (%.1f%% measured)", d.MinCoverage, d.Coverage.Total)
 }
 
 // slowParts returns a slow test name and its package relative to prefix.

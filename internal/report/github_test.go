@@ -34,7 +34,7 @@ func TestGitHubReporter_WritesSummaryFileAndAnnotations(t *testing.T) {
 	summary := string(summaryBytes)
 	assert.Contains(t, summary, "# Summary")
 	assert.Contains(t, summary, "## Tests")
-	assert.Contains(t, summary, "## Coverage")
+	assert.Contains(t, summary, "## Statement Coverage")
 
 	annotations := out.String()
 	assert.Contains(t, annotations, "::error title=example.com/foo TestBad::")

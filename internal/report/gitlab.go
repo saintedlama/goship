@@ -9,8 +9,8 @@ import (
 )
 
 // GitLabReporter renders terminal-style output wrapped in collapsible GitLab CI
-// job log sections and prints a stable "Total coverage: N%" line that can be
-// picked up by the job's `coverage:` regular expression.
+// job log sections and prints a stable "Total statement coverage: N%" line that
+// can be picked up by the job's `coverage:` regular expression.
 type GitLabReporter struct {
 	Capabilities Capabilities
 	Out          io.Writer
@@ -73,10 +73,10 @@ func (g *GitLabReporter) render(data Data) string {
 	if data.Coverage != nil {
 		var body strings.Builder
 		term.renderCoverage(&body, data.Coverage, data.MinCoverage)
-		title := fmt.Sprintf("Coverage: %.1f%%", data.Coverage.Total)
+		title := fmt.Sprintf("Statement Coverage: %.1f%%", data.Coverage.Total)
 		_, gateOK := coverageGate(data)
 		writeSection(&b, now(), "goship_coverage", title, gateOK, body.String())
-		fmt.Fprintf(&b, "Total coverage: %.1f%%\n", data.Coverage.Total)
+		fmt.Fprintf(&b, "Total statement coverage: %.1f%%\n", data.Coverage.Total)
 	}
 
 	var footer strings.Builder

@@ -1,8 +1,8 @@
 # GoShip
 
 <p align="center">
-  <strong>Run Go tests and coverage, quality gates, and get the results where your team looks for them.</strong><br />
-  One binary. Live test output, CI summaries, a coverage gate, flaky-test reruns, and nine report formats.<br />
+  <strong>Run Go tests and statement coverage, quality gates, and get the results where your team looks for them.</strong><br />
+  One binary. Live test output, CI summaries, a statement coverage gate, flaky-test reruns, and nine report formats.<br />
   Works as a CLI and as a GitHub Action, with GitLab CI support built in.
 </p>
 
@@ -42,7 +42,7 @@ Tests
   Summary
     87 total, 87 passed, 0 failed, 0 skipped
 
-Coverage
+Statement Coverage
   .                  ░░░░░░░░░░░░    0.0%
   internal/action    █████████░░░   73.1%
   internal/coverage  ██████████░░   83.8%
@@ -51,20 +51,20 @@ Coverage
   internal/tester    ██████████░░   85.5%
 
   Summary
-    6 package(s), 81.2% total
-    minimum 75.0%: passed
+    6 package(s), 81.2% statements
+    minimum 75.0% statements: passed
 ```
 
 ---
 
 ## Why GoShip?
 
-A typical Go CI job stitches together `go test -json`, a formatter, a JUnit converter, a Cobertura converter, a coverage threshold script, and a summary action. GoShip does all of it in one step with sensible defaults.
+A typical Go CI job stitches together `go test -json`, a formatter, a JUnit converter, a Cobertura converter, a statement coverage threshold script, and a summary action. GoShip does all of it in one step with sensible defaults.
 
-- **Zero config:** `goship` runs `./...` with coverage and writes reports to `reports/`.
+- **Zero config:** `goship` runs `./...` with statement coverage and writes reports to `reports/`.
 - **Right output for the right place:** a terminal reporter locally, a Markdown step summary with annotations on GitHub, collapsible log sections on GitLab. Detection is based on the environment, not on a generic `CI` flag.
 - **Go-version independent:** the action uses your runner's own Go toolchain and never ships a pinned Go version.
-- **Honest failures:** a missed coverage gate or a persistent test failure fails the run. Flaky tests are reported, not hidden.
+- **Honest failures:** a missed statement coverage gate or a persistent test failure fails the run. Flaky tests are reported, not hidden.
 
 ---
 
@@ -103,9 +103,9 @@ jobs:
         uses: saintedlama/goship@v2
 ```
 
-**2. Push and open the run** (about 1 minute). The job log shows live per-package results, and the run's **Summary** page shows the Tests and Coverage tables. Failed tests appear as error annotations with their output.
+**2. Push and open the run** (about 1 minute). The job log shows live per-package results, and the run's **Summary** page shows the Tests and Statement Coverage tables. Failed tests appear as error annotations with their output.
 
-**3. Add a quality gate** (about 1 minute). Fail the build below 70% coverage and retry failed tests once to catch flaky ones:
+**3. Add a quality gate** (about 1 minute). Fail the build below 70% statement coverage and retry failed tests once to catch flaky ones:
 
 ```yaml
       - name: GoShip
@@ -116,7 +116,7 @@ jobs:
           rerun-fails: 1
 ```
 
-Pick a threshold slightly below your current coverage so it only guards against regressions. Tests that fail and then pass on the retry do not fail the build; they appear under **Flaky Tests** with a warning annotation.
+Pick a threshold slightly below your current statement coverage so it only guards against regressions. Tests that fail and then pass on the retry do not fail the build; they appear under **Flaky Tests** with a warning annotation.
 
 **4. Keep the reports** (about 1 minute). GoShip writes JUnit, Cobertura, and LCOV files to `reports/` by default. Upload them as a workflow artifact:
 
@@ -150,9 +150,9 @@ cd your-go-project
 goship
 ```
 
-GoShip runs `go test ./...` with coverage, prints live per-package results, then a Tests and a Coverage section, each as a header, details, and a summary.
+GoShip runs `go test ./...` with statement coverage, prints live per-package results, then a Tests and a Statement Coverage section, each as a header, details, and a summary.
 
-**3. Check the exit code** (about 30 seconds). GoShip exits `0` when everything passed and `1` on test failures, a missed coverage gate, a build error, or a runtime error. That makes it a drop-in for scripts and Git hooks:
+**3. Check the exit code** (about 30 seconds). GoShip exits `0` when everything passed and `1` on test failures, a missed statement coverage gate, a build error, or a runtime error. That makes it a drop-in for scripts and Git hooks:
 
 ```bash
 goship && echo "ship it"
@@ -161,7 +161,7 @@ goship && echo "ship it"
 **4. Try the options** (about 1 minute):
 
 ```bash
-goship --min-coverage 80        # fail below 80% total coverage
+goship --min-coverage 80        # fail below 80% total statement coverage
 goship --rerun-fails 2          # retry failed tests twice, report flaky ones
 goship --slowest 10             # list the 10 slowest tests
 goship -f testname              # live output per test instead of per package
@@ -187,11 +187,11 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 
 - **Live output:** per-package, per-test, or dots formats while tests run. GitHub runs use collapsible groups.
 - **Tests section:** per-package pass counts and durations, failed test output, and an always-visible `total, passed, failed, skipped` summary.
-- **Coverage section:** per-package bars sorted by name, plus the total.
-- **Coverage gate:** `--min-coverage` fails the run below a threshold.
+- **Statement Coverage section:** per-package bars sorted by name, plus the total.
+- **Statement coverage gate:** `--min-coverage` fails the run below a threshold.
 - **Flaky detection:** `--rerun-fails` retries failed tests and reports the ones that recover.
 - **Slowest tests:** `--slowest` lists where your test time goes (default 5).
-- **CI integration:** GitHub step summary, error and warning annotations, and action outputs; GitLab collapsible sections and a coverage line.
+- **CI integration:** GitHub step summary, error and warning annotations, and action outputs; GitLab collapsible sections and a statement coverage line.
 - **Nine export formats:** JUnit, Open Test Reporting, CTRF, TAP, Cobertura, LCOV, Go coverprofile, JaCoCo, Clover.
 - **Extensible reporters:** CI reporters are registered by capability, so new platforms are a small, isolated addition.
 
@@ -199,19 +199,19 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 
 ## 🚦 Quality Gates
 
-### Minimum Coverage
+### Minimum Statement Coverage
 
 ```bash
 goship --min-coverage 80
 ```
 
-When total coverage is below the threshold:
+When total statement coverage is below the threshold:
 
 - the run exits with status `1` (and the action output `passed` is `false`)
-- the coverage summary shows `minimum 80.0%: failed (74.5% measured)` and a `Coverage below minimum` footer
+- the summary shows `minimum 80.0% statements: failed (74.5% measured)` and a `Statement coverage below minimum` footer
 - on GitHub, an error annotation is added to the run
 
-Total coverage is statement coverage across all tested packages. `--min-coverage` cannot be combined with `--no-coverage`.
+GoShip measures statement coverage across all tested packages. `--min-coverage` cannot be combined with `--no-coverage`.
 
 ### Flaky Tests
 
@@ -225,7 +225,7 @@ Failed top-level tests (including their failing subtests) are re-run up to 2 tim
 - are listed under **Flaky Tests** and counted as `N flaky` in the summary
 - get a warning annotation on GitHub
 
-Tests that keep failing still fail the build. Coverage is taken from the first run only.
+Tests that keep failing still fail the build. Statement coverage is taken from the first run only.
 
 ### Slowest Tests
 
@@ -244,7 +244,7 @@ GoShip picks its reporter from the environment. Force one with `--reporter` (or 
 | Platform | Detected via | What you get |
 |---|---|---|
 | GitHub Actions | `GITHUB_ACTIONS=true` (or `GITHUB_STEP_SUMMARY`) | Markdown step summary, error and warning annotations, collapsible live groups, action outputs |
-| GitLab CI | `GITLAB_CI=true` | Collapsible Tests and Coverage log sections, a `Total coverage: N%` line, ANSI colors |
+| GitLab CI | `GITLAB_CI=true` | Collapsible Tests and Statement Coverage log sections, a `Total statement coverage: N%` line, ANSI colors |
 | Anything else | fallback | Terminal output, colored when attached to a TTY |
 
 ### Upload Coverage to GitHub Code Quality
@@ -278,7 +278,7 @@ For repositories with **GitHub Code Quality** (Team / Enterprise Cloud), upload 
 
 ### GitLab CI
 
-GoShip detects GitLab CI (`GITLAB_CI=true`) and prints collapsible job log sections for tests and coverage. Sections for passing runs are collapsed and titled with the result (for example `Tests: 62 total, 62 passed, 0 failed, 0 skipped`); sections with failures or a missed coverage gate stay expanded. A `Total coverage: 74.5%` line is printed for GitLab's coverage parsing.
+GoShip detects GitLab CI (`GITLAB_CI=true`) and prints collapsible job log sections for tests and statement coverage. Sections for passing runs are collapsed and titled with the result (for example `Tests: 62 total, 62 passed, 0 failed, 0 skipped`); sections with failures or a missed statement coverage gate stay expanded. A `Total statement coverage: 74.5%` line is printed for GitLab's coverage parsing.
 
 ```yaml
 test:
@@ -289,7 +289,7 @@ test:
   script:
     - go install github.com/saintedlama/goship@latest
     - goship
-  coverage: '/Total coverage: (\d+(?:\.\d+)?)%/'
+  coverage: '/Total statement coverage: (\d+(?:\.\d+)?)%/'
   artifacts:
     when: always
     reports:
@@ -336,15 +336,15 @@ Every flag has a matching environment variable, except `--verbose`, `--help`, an
 | `-o`, `--reporter` | `GOSHIP_REPORTER` | `auto` | End-of-run reporter: `auto`, `terminal`, `github`, `gitlab` |
 | `-e`, `--export` | `GOSHIP_EXPORTS` | `junit,cobertura,lcov` | Exporters: `junit`, `opentest`, `ctrf`, `tap`, `cobertura`, `lcov`, `coverprofile`, `jacoco`, `clover`, `all`, `none` |
 | `--export-dir` | `GOSHIP_EXPORT_DIR` | `reports` | Directory for exported report files |
-| `--[no-]coverage` | `COVERAGE` | `true` | Collect and report coverage |
-| `--min-coverage` | `GOSHIP_MIN_COVERAGE` | `0` | Fail below this total coverage percentage (`0` disables) |
+| `--[no-]coverage` | `COVERAGE` | `true` | Collect and report statement coverage |
+| `--min-coverage` | `GOSHIP_MIN_COVERAGE` | `0` | Fail below this total statement coverage percentage (`0` disables) |
 | `--rerun-fails` | `GOSHIP_RERUN_FAILS` | `0` | Re-run failed tests up to N times (`0` disables) |
 | `--slowest` | `GOSHIP_SLOWEST` | `5` | Number of slowest tests to list (`0` disables) |
 | `--no-color` | `NO_COLOR` | off | Disable ANSI colors |
 | `-v`, `--verbose` | | off | Verbose diagnostic logging to stderr |
 | `-- <args>` | | | Extra arguments passed to `go test` |
 
-Exit codes: `0` success, `1` test failures, build errors, a missed coverage gate, or a runtime error.
+Exit codes: `0` success, `1` test failures, build errors, a missed statement coverage gate, or a runtime error.
 
 </details>
 
@@ -355,8 +355,8 @@ Exit codes: `0` success, `1` test failures, build errors, a missed coverage gate
 | Input | Default | Description |
 |---|---|---|
 | `working-directory` | `.` | Working directory to run tests in |
-| `coverage` | `true` | Collect and report test coverage |
-| `min-coverage` | `0` | Fail when total coverage is below this percentage (`0` disables) |
+| `coverage` | `true` | Collect and report statement coverage |
+| `min-coverage` | `0` | Fail when total statement coverage is below this percentage (`0` disables) |
 | `rerun-fails` | `0` | Re-run failed tests up to N times; tests that then pass are reported as flaky (`0` disables) |
 | `slowest` | `5` | Number of slowest tests to list in the summary (`0` disables) |
 | `format` | `auto` | Live output format (`auto`, `pkgname`, `testname`, `dots`, `github`, `quiet`) |
@@ -373,8 +373,8 @@ Exit codes: `0` success, `1` test failures, build errors, a missed coverage gate
 
 | Output | Description |
 |---|---|
-| `passed` | Whether tests and the coverage gate passed (`true` or `false`) |
-| `coverage` | Total coverage percentage with one decimal (empty when coverage is disabled) |
+| `passed` | Whether tests and the statement coverage gate passed (`true` or `false`) |
+| `coverage` | Total statement coverage percentage with one decimal (empty when statement coverage is disabled) |
 | `flaky` | Number of tests that failed initially but passed on rerun |
 | `export-dir` | Workspace-relative directory containing exported report files |
 | `reports` | Comma-separated list of exported report file paths |
@@ -402,11 +402,11 @@ On tagged releases (`@v2`, `@v2.0.0`) the action downloads the prebuilt binary f
 
 ## 🧭 How GoShip Compares
 
-GoShip focuses on one job: run Go tests, measure coverage, and report both wherever your CI can show them. Most alternatives cover a single slice of that, so teams usually combine several of them.
+GoShip focuses on one job: run Go tests, measure statement coverage, and report both wherever your CI can show them. Most alternatives cover a single slice of that, so teams usually combine several of them.
 
-| Tool | Runs tests | Live output | CI summary | Coverage | Exports | Gate / reruns |
+| Tool | Runs tests | Live output | CI summary | Statement coverage | Exports | Gate / reruns |
 |---|---|---|---|---|---|---|
-| **GoShip** | yes | yes | GitHub step summary and annotations, GitLab sections | yes, with per-package breakdown | 9 formats (JUnit, Cobertura, LCOV, CTRF, ...) | min coverage, rerun-fails |
+| **GoShip** | yes | yes | GitHub step summary and annotations, GitLab sections | yes, with per-package breakdown | 9 formats (JUnit, Cobertura, LCOV, CTRF, ...) | min statement coverage, rerun-fails |
 | [gotestsum](https://github.com/gotestyourself/gotestsum) | yes | yes, several formats | GitHub groups and annotations | no | JUnit, JSON | rerun-fails |
 | [gotestfmt](https://github.com/GoTestTools/gotestfmt) | no (pipe) | yes | collapsible groups | no | no | no |
 | [go-junit-report](https://github.com/jstemmer/go-junit-report) | no (pipe) | no | no | no | JUnit | no |
@@ -425,8 +425,8 @@ Prerequisite: [Go](https://go.dev) (see `go.mod` for the version).
 
 ```bash
 make build                    # compiles to bin/goship
-make test                     # runs the tests with goship itself, enforcing the coverage gate
-make test MIN_COVERAGE=80     # override the minimum coverage (default 75)
+make test                     # runs the tests with goship itself, enforcing the statement coverage gate
+make test MIN_COVERAGE=80     # override the minimum statement coverage (default 75)
 make run WORKING_DIRECTORY=.  # build and run against a directory
 ```
 

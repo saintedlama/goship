@@ -79,7 +79,7 @@ func TestRun_CoverageGate(t *testing.T) {
 	assert.False(t, res.Passed())
 	assert.True(t, res.HasCoverage)
 	assert.Less(t, res.CoveragePct, 95.0)
-	assert.Contains(t, buf.String(), "Coverage below minimum")
+	assert.Contains(t, buf.String(), "Statement coverage below minimum")
 
 	buf.Reset()
 	res, err = Run(Config{
@@ -91,7 +91,7 @@ func TestRun_CoverageGate(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, StatusPassed, res.Coverage)
 	assert.True(t, res.Passed())
-	assert.Contains(t, buf.String(), "minimum 10.0%: passed")
+	assert.Contains(t, buf.String(), "minimum 10.0% statements: passed")
 }
 
 const flakyTest = `package m

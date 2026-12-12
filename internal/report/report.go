@@ -21,7 +21,7 @@ type Data struct {
 	Exported []string // paths of exported report files written in this run
 
 	Slowest     int     // number of slowest tests to list; 0 disables the section
-	MinCoverage float64 // minimum total coverage percentage; 0 disables the gate
+	MinCoverage float64 // minimum total statement coverage percentage; 0 disables the gate
 }
 
 // Capabilities describes what output features the current environment supports.

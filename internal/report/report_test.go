@@ -139,7 +139,7 @@ func coverageResults(total float64) *coverage.Results {
 func TestBuildCoverageMarkdown_Heading(t *testing.T) {
 	md := buildCoverageMarkdown(coverageResults(82.5), 0)
 	assert.Contains(t, md, "82.5%")
-	assert.Contains(t, md, "Coverage")
+	assert.Contains(t, md, "Statement Coverage")
 }
 
 func TestBuildCoverageMarkdown_PackageTable(t *testing.T) {

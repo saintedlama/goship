@@ -32,7 +32,7 @@ type ExportedFile struct {
 type Result struct {
 	Test          StepStatus
 	Coverage      StepStatus
-	CoveragePct   float64 // total coverage percentage; valid when HasCoverage
+	CoveragePct   float64 // total statement coverage percentage; valid when HasCoverage
 	HasCoverage   bool
 	Flaky         int // tests that failed initially but passed on rerun
 	ExportDir     string
@@ -50,7 +50,7 @@ type Config struct {
 	WorkingDirectory string
 	Coverage         bool     // whether to collect and report coverage
 	TestArgs         []string // extra arguments passed through to go test
-	MinCoverage      float64  // minimum total coverage percentage; 0 disables the gate
+	MinCoverage      float64  // minimum total statement coverage percentage; 0 disables the gate
 	RerunFails       int      // rerun failed tests up to N times; 0 disables
 	Slowest          int      // number of slowest tests to list; 0 disables
 	ModulePath       string

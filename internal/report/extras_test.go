@@ -98,17 +98,17 @@ func TestTerminal_SlowestDisabled(t *testing.T) {
 
 func TestTerminal_CoverageGate(t *testing.T) {
 	fail := renderTerminal(t, Data{Coverage: covResults(70), MinCoverage: 80})
-	for _, want := range []string{"minimum 80.0%: failed (70.0% measured)", "Coverage below minimum"} {
+	for _, want := range []string{"minimum 80.0% statements: failed (70.0% measured)", "Statement coverage below minimum"} {
 		if !strings.Contains(fail, want) {
 			t.Errorf("missing %q:\n%s", want, fail)
 		}
 	}
 
 	pass := renderTerminal(t, Data{Coverage: covResults(90), MinCoverage: 80})
-	if !strings.Contains(pass, "minimum 80.0%: passed") {
+	if !strings.Contains(pass, "minimum 80.0% statements: passed") {
 		t.Errorf("missing pass line:\n%s", pass)
 	}
-	if strings.Contains(pass, "Coverage below minimum") {
+	if strings.Contains(pass, "Statement coverage below minimum") {
 		t.Errorf("unexpected failure footer:\n%s", pass)
 	}
 
@@ -131,8 +131,8 @@ func TestGitHubMarkdown_SlowestFlakyAndGate(t *testing.T) {
 		"### Slowest Tests",
 		"| 1.500s | `TestSlow` | `pkg` |",
 		"4 total, 4 passed, 0 failed, 0 skipped, 1 flaky",
-		"- **Coverage:** 70% (minimum 80%: FAIL)",
-		"minimum 80.0%: failed (70.0% measured)",
+		"- **Statement coverage:** 70% (minimum 80% statements: FAIL)",
+		"minimum 80.0% statements: failed (70.0% measured)",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown missing %q:\n%s", want, md)
@@ -150,7 +150,7 @@ func TestGitHubAnnotations_FlakyAndGate(t *testing.T) {
 	if !strings.Contains(out, "::warning title=Flaky test example.com/m/pkg TestFlaky::") {
 		t.Errorf("missing flaky warning:\n%s", out)
 	}
-	if !strings.Contains(out, "::error title=Coverage below minimum::Total coverage 70.0%25 is below the required 80.0%25") {
+	if !strings.Contains(out, "::error title=Statement coverage below minimum::Total statement coverage 70.0%25 is below the required 80.0%25") {
 		t.Errorf("missing gate error:\n%s", out)
 	}
 }
@@ -158,7 +158,7 @@ func TestGitHubAnnotations_FlakyAndGate(t *testing.T) {
 func TestGitHubAnnotations_GateWithoutTests(t *testing.T) {
 	var buf bytes.Buffer
 	writeGitHubAnnotations(&buf, Data{Coverage: covResults(10), MinCoverage: 50})
-	if !strings.Contains(buf.String(), "Coverage below minimum") {
+	if !strings.Contains(buf.String(), "Statement coverage below minimum") {
 		t.Errorf("gate annotation should not depend on test results: %q", buf.String())
 	}
 }
@@ -218,9 +218,9 @@ func TestGitLabReporter_SectionsAndCoverageLine(t *testing.T) {
 	for _, want := range []string{
 		"\x1b[0Ksection_start:1700000000:goship_tests[collapsed=true]\r\x1b[0KTests: 4 total, 4 passed, 0 failed, 0 skipped, 1 flaky\n",
 		"\x1b[0Ksection_end:1700000000:goship_tests\r\x1b[0K\n",
-		"\x1b[0Ksection_start:1700000000:goship_coverage[collapsed=true]\r\x1b[0KCoverage: 74.5%\n",
+		"\x1b[0Ksection_start:1700000000:goship_coverage[collapsed=true]\r\x1b[0KStatement Coverage: 74.5%\n",
 		"\x1b[0Ksection_end:1700000000:goship_coverage\r\x1b[0K\n",
-		"Total coverage: 74.5%\n",
+		"Total statement coverage: 74.5%\n",
 		"Slowest Tests",
 	} {
 		if !strings.Contains(out, want) {
@@ -244,7 +244,7 @@ func TestGitLabReporter_FailureExpandsSectionAndFooter(t *testing.T) {
 		"section_start:1:goship_tests[collapsed=false]",
 		"section_start:1:goship_coverage[collapsed=false]",
 		"Tests failed",
-		"Coverage below minimum",
+		"Statement coverage below minimum",
 		"boom",
 	} {
 		if !strings.Contains(out, want) {

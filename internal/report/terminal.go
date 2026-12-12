@@ -205,7 +205,7 @@ func (t *TerminalReporter) renderCoverage(b *strings.Builder, results *coverage.
 	}
 	_, prefix := commonRoot(pkgNames)
 
-	fmt.Fprintf(b, "%s\n", t.bold("Coverage"))
+	fmt.Fprintf(b, "%s\n", t.bold("Statement Coverage"))
 
 	if len(results.Packages) > 0 {
 		type covEntry struct {
@@ -234,7 +234,7 @@ func (t *TerminalReporter) renderCoverage(b *strings.Builder, results *coverage.
 	}
 
 	fmt.Fprintf(b, "  %s\n", t.bold("Summary"))
-	fmt.Fprintf(b, "    %d package(s), %.1f%% total\n", len(results.Packages), results.Total)
+	fmt.Fprintf(b, "    %d package(s), %.1f%% statements\n", len(results.Packages), results.Total)
 	if enabled, ok := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
 		text := gateText(Data{Coverage: results, MinCoverage: minCoverage})
 		if ok {
@@ -273,7 +273,7 @@ func (t *TerminalReporter) renderFooter(b *strings.Builder, data Data) {
 		fmt.Fprintf(b, "%s\n", t.red(t.bold("Tests failed")))
 	}
 	if !gateOK {
-		fmt.Fprintf(b, "%s\n", t.red(t.bold("Coverage below minimum")))
+		fmt.Fprintf(b, "%s\n", t.red(t.bold("Statement coverage below minimum")))
 	}
 }
 

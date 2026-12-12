@@ -33,7 +33,7 @@ func TestWriteGitHubOutputs_CoverageAndFlaky(t *testing.T) {
 	raw, err := os.ReadFile(outFile)
 	require.NoError(t, err)
 	got := string(raw)
-	assert.Contains(t, got, "passed=false\n", "coverage gate failure must fail the run")
+	assert.Contains(t, got, "passed=false\n", "statement coverage gate failure must fail the run")
 	assert.Contains(t, got, "coverage=74.5\n")
 	assert.Contains(t, got, "flaky=2\n")
 }

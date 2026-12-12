@@ -1,6 +1,6 @@
 name: 'GoShip'
 author: 'saintedlama'
-description: 'Run Go tests and coverage with live console output, GitHub step summaries, and test/coverage report exports.'
+description: 'Run Go tests and statement coverage with live console output, GitHub step summaries, and test and statement coverage report exports.'
 branding:
   icon: 'anchor'
   color: 'blue'
@@ -11,7 +11,7 @@ inputs:
     required: false
     default: '.'
   coverage:
-    description: 'Collect and report test coverage'
+    description: 'Collect and report statement coverage'
     required: false
     default: 'true'
   format:
@@ -23,7 +23,7 @@ inputs:
     required: false
     default: 'auto'
   min-coverage:
-    description: 'Fail when total coverage is below this percentage (0 disables the gate)'
+    description: 'Fail when total statement coverage is below this percentage (0 disables the gate)'
     required: false
     default: '0'
   rerun-fails:
@@ -49,10 +49,10 @@ inputs:
 
 outputs:
   passed:
-    description: 'Whether tests and the coverage gate passed (true or false)'
+    description: 'Whether tests and the statement coverage gate passed (true or false)'
     value: ${{ steps.run.outputs.passed }}
   coverage:
-    description: 'Total coverage percentage with one decimal (empty when coverage is disabled)'
+    description: 'Total statement coverage percentage with one decimal (empty when statement coverage is disabled)'
     value: ${{ steps.run.outputs.coverage }}
   flaky:
     description: 'Number of tests that failed initially but passed on rerun'

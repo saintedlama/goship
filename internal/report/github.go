@@ -104,8 +104,8 @@ func buildGitHubMarkdown(data Data) string {
 
 func writeGitHubAnnotations(w io.Writer, data Data) {
 	if enabled, ok := coverageGate(data); enabled && !ok {
-		fmt.Fprintf(w, "::error title=Coverage below minimum::%s\n",
-			escapeAnnotationData(fmt.Sprintf("Total coverage %.1f%% is below the required %.1f%%", data.Coverage.Total, data.MinCoverage)))
+		fmt.Fprintf(w, "::error title=Statement coverage below minimum::%s\n",
+			escapeAnnotationData(fmt.Sprintf("Total statement coverage %.1f%% is below the required %.1f%%", data.Coverage.Total, data.MinCoverage)))
 	}
 	if data.Tests == nil {
 		return
@@ -146,7 +146,8 @@ func escapeAnnotationProp(s string) string {
 	return s
 }
 
-// buildSummaryMarkdown creates a concise summary block for test and coverage results.
+// buildSummaryMarkdown creates a concise summary block for test and statement
+// coverage results.
 func buildSummaryMarkdown(data Data) string {
 	testResults, coverageResults := data.Tests, data.Coverage
 	var sb strings.Builder
@@ -161,13 +162,13 @@ func buildSummaryMarkdown(data Data) string {
 	}
 
 	if coverageResults != nil {
-		line := fmt.Sprintf("- **Coverage:** %.0f%%", coverageResults.Total)
+		line := fmt.Sprintf("- **Statement coverage:** %.0f%%", coverageResults.Total)
 		if enabled, ok := coverageGate(data); enabled {
 			status := "PASS"
 			if !ok {
 				status = "FAIL"
 			}
-			line += fmt.Sprintf(" (minimum %.0f%%: %s)", data.MinCoverage, status)
+			line += fmt.Sprintf(" (minimum %.0f%% statements: %s)", data.MinCoverage, status)
 		}
 		sb.WriteString(line)
 		sb.WriteString("\n")
@@ -276,7 +277,7 @@ type failedCase struct {
 	tc  *tester.TestCase
 }
 
-// buildCoverageMarkdown renders coverage results as a Markdown string.
+// buildCoverageMarkdown renders statement coverage results as a Markdown string.
 func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) string {
 	var b strings.Builder
 
@@ -286,7 +287,7 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 	}
 	_, prefix := commonRoot(pkgNames)
 
-	fmt.Fprintln(&b, "## Coverage")
+	fmt.Fprintln(&b, "## Statement Coverage")
 	fmt.Fprintln(&b)
 
 	if len(results.Packages) > 0 {
@@ -302,8 +303,8 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 			return entries[i].short < entries[j].short
 		})
 
-		fmt.Fprintln(&b, "| Package | Coverage |")
-		fmt.Fprintln(&b, "|---------|----------|")
+		fmt.Fprintln(&b, "| Package | Statements |")
+		fmt.Fprintln(&b, "|---------|------------|")
 		for _, e := range entries {
 			fmt.Fprintf(&b, "| `%s` | %.1f%% |\n", e.short, e.pkg.Percent)
 		}
@@ -312,7 +313,7 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 
 	fmt.Fprintln(&b, "### Summary")
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "%d package(s), %.1f%% coverage\n", len(results.Packages), results.Total)
+	fmt.Fprintf(&b, "%d package(s), %.1f%% statements\n", len(results.Packages), results.Total)
 	if enabled, _ := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
 		fmt.Fprintln(&b)
 		fmt.Fprintln(&b, gateText(Data{Coverage: results, MinCoverage: minCoverage}))
