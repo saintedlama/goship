@@ -211,6 +211,7 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 - **Repository checks:** `gofmt`, `go vet`, and `go mod tidy -diff` run by default; use `--checks` for a subset or `--no-checks` to disable.
 - **Statement Coverage section:** per-package bars, percentages, and covered/total statement counts, plus the total.
 - **Statement coverage gate:** `--min-coverage` fails the run below a threshold.
+- **Coverage ignore:** `--coverage-ignore` excludes packages from coverage while still running their tests.
 - **Flaky detection:** `--rerun-fails` retries failed tests and reports the ones that recover.
 - **Slowest tests:** `--slowest` lists where your test time goes (default 5).
 - **CI integration:** GitHub step summary with status emoji, per-package coverage bars, error and warning annotations, and action outputs; GitLab collapsible sections and a statement coverage line.
@@ -255,6 +256,29 @@ When total statement coverage is below the threshold:
 - on GitHub, an error annotation is added to the run
 
 GoShip measures statement coverage across all tested packages. `--min-coverage` cannot be combined with `--no-coverage`.
+
+### Ignoring Packages
+
+Exclude generated code, mocks, or test helpers from coverage while still running their tests:
+
+```bash
+goship --coverage-ignore 'example.com/m/internal/mocks,*/testdata'
+```
+
+Patterns match package import paths:
+
+- exact: `example.com/m/mocks`
+- base name: `mocks`
+- glob: `example.com/*/mocks` or `*/mocks`
+- prefix: `example.com/m/internal/...`
+
+Ignored packages are removed from the terminal, GitHub, and GitLab coverage views, the coverage gate, and the exported coverage files. Tests still run.
+
+```yaml
+- uses: saintedlama/goship@v2
+  with:
+    coverage-ignore: 'example.com/m/internal/mocks,*/testdata'
+```
 
 ### Flaky Tests
 
@@ -416,6 +440,7 @@ GoShip flags have matching environment variables, except `--verbose`, `--help`, 
 | `--export-dir` | `GOSHIP_EXPORT_DIR` | `reports` | Directory for exported report files |
 | `--[no-]coverage` | `COVERAGE` | `true` | Collect and report statement coverage |
 | `--min-coverage` | `GOSHIP_MIN_COVERAGE` | `0` | Fail below this total statement coverage percentage (`0` disables) |
+| `--coverage-ignore` | `GOSHIP_COVERAGE_IGNORE` | | Package patterns to exclude from coverage (repeatable or comma-separated) |
 | `--rerun-fails` | `GOSHIP_RERUN_FAILS` | `0` | Re-run failed tests up to N times (`0` disables) |
 | `--slowest` | `GOSHIP_SLOWEST` | `5` | Number of slowest tests to list (`0` disables) |
 | `--checks` | `GOSHIP_CHECKS` | `gofmt,vet,tidy` | Repository checks: `gofmt`, `vet`, `tidy`, `none` |
@@ -440,6 +465,7 @@ Exit codes: `0` success, `1` test failures, failed checks, build errors, a misse
 | `working-directory` | `.` | Working directory to run tests in |
 | `coverage` | `true` | Collect and report statement coverage |
 | `min-coverage` | `0` | Fail when total statement coverage is below this percentage (`0` disables) |
+| `coverage-ignore` | `""` | Package patterns to exclude from coverage (comma-separated) |
 | `rerun-fails` | `0` | Re-run failed tests up to N times; tests that then pass are reported as flaky (`0` disables) |
 | `slowest` | `5` | Number of slowest tests to list in the summary (`0` disables) |
 | `checks` | `gofmt,vet,tidy` | Repository checks (`gofmt`, `vet`, `tidy`; comma-separated; `none` disables) |

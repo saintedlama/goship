@@ -8,7 +8,7 @@ GoShip is scoped to **test execution, statement coverage, and repository hygiene
 
 - Runs `go test -json` (default package pattern `./...`), streams live output, and ends with Checks, Tests, and Statement Coverage sections (header, details, summary). Coverage rows include covered/total statement counts.
 - Repository checks (`--checks`, default `gofmt,vet,tidy`; `--checks none` or `--no-checks` disables): formatting, vet, and module tidiness.
-- Statement coverage gate (`--min-coverage`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
+- Statement coverage gate (`--min-coverage`), package coverage exclusions (`--coverage-ignore`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
 - End-of-run reporters chosen from environment capabilities: `terminal` (fallback), `github` (step summary, annotations), `gitlab` (collapsible log sections and a `Total statement coverage: N%` line).
 - File exporters: `junit`, `opentest`, `ctrf`, `tap`, `cobertura`, `lcov`, `coverprofile`, `jacoco`, `clover`. Default: `junit,cobertura,lcov` into `reports/`.
 - Output style: no emojis in terminal and GitLab output; GitHub summaries and live groups use emoji for status clarity. Aligned columns, summaries always print `total, passed, failed, skipped`.
@@ -22,7 +22,7 @@ GoShip is scoped to **test execution, statement coverage, and repository hygiene
 | `internal/action` | `Run` orchestration, statement coverage gate, checks, reruns, `$GITHUB_OUTPUT` writer |
 | `internal/check` | `gofmt`, `go vet`, and `go mod tidy -diff` checks |
 | `internal/tester` | `go test -json` runner/parser, slowest tests, flaky rerun logic |
-| `internal/coverage` | Statement coverage profile parsing and per-package aggregation |
+| `internal/coverage` | Statement coverage profile parsing, per-package aggregation, and package exclusion |
 | `internal/report` | Live formatters and end-of-run reporters (terminal, github, gitlab) selected through a registry |
 | `internal/export` | File exporters |
 | `.github/workflows` | `ci.yml` (dogfoods the action with `uses: ./`), `release.yml` (release-please, cross-platform binaries, checksums, floating major tag) |
@@ -58,6 +58,7 @@ jobs:
           packages: ./...    # Default: ./...
           coverage: true     # Default: true
           min-coverage: 70   # Default: 0 (disabled)
+          coverage-ignore: '*/mocks'  # Default: empty
           rerun-fails: 1     # Default: 0 (disabled)
           slowest: 5         # Default: 5
           checks: gofmt,vet,tidy  # Default: all; use none to disable

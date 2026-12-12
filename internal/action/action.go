@@ -63,6 +63,7 @@ type Config struct {
 	Packages         []string // package patterns to test; empty defaults to ./...
 	RawArgs          bool     // TestArgs is the complete go test argument list
 	Checks           []string // repository checks to run: gofmt, vet, tidy
+	CoverageIgnore   []string // package patterns to exclude from coverage
 	MinCoverage      float64  // minimum total statement coverage percentage; 0 disables the gate
 	RerunFails       int      // rerun failed tests up to N times; 0 disables
 	Slowest          int      // number of slowest tests to list; 0 disables
@@ -251,7 +252,7 @@ func runTests(cfg Config) (*tester.Results, *coverage.Results, error) {
 			slog.Error("failed to collect coverage", "err", err)
 			return results, nil, fmt.Errorf("collect coverage: %w", err)
 		}
-		coverageResults = covResults
+		coverageResults = coverage.Filter(covResults, cfg.CoverageIgnore)
 	}
 
 	return results, coverageResults, nil

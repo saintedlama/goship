@@ -26,6 +26,10 @@ inputs:
     description: 'Fail when total statement coverage is below this percentage (0 disables the gate)'
     required: false
     default: '0'
+  coverage-ignore:
+    description: 'Package patterns to exclude from coverage (comma-separated)'
+    required: false
+    default: ''
   rerun-fails:
     description: 'Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables)'
     required: false
@@ -111,6 +115,7 @@ runs:
         GOSHIP_FORMAT: ${{ inputs.format }}
         GOSHIP_REPORTER: ${{ inputs.reporter }}
         GOSHIP_MIN_COVERAGE: ${{ inputs.min-coverage }}
+        GOSHIP_COVERAGE_IGNORE: ${{ inputs.coverage-ignore }}
         GOSHIP_RERUN_FAILS: ${{ inputs.rerun-fails }}
         GOSHIP_SLOWEST: ${{ inputs.slowest }}
         GOSHIP_CHECKS: ${{ inputs.checks }}
