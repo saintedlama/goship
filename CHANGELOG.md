@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/saintedlama/goship/compare/v2.0.0...v2.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* go module major adjustments ([#11](https://github.com/saintedlama/goship/issues/11)) ([57f70c0](https://github.com/saintedlama/goship/commit/57f70c09ed3b6ff980eba4dd74f90118a397baa9))
+
 ## [2.0.0](https://github.com/saintedlama/goship/compare/v1.1.0...v2.0.0) (2026-12-12)
 
 
