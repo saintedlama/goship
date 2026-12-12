@@ -48,8 +48,9 @@ func singleFailResult() *tester.Results {
 
 func TestBuildMarkdown_PassHeading(t *testing.T) {
 	md := buildTestMarkdown(singlePassResult(), 0)
-	assert.Contains(t, md, "## ✅ Tests")
+	assert.Contains(t, md, "## 🧪 Tests")
 	assert.Contains(t, md, "2 total, 2 passed, 0 failed, 0 skipped")
+	assert.NotContains(t, md, "✅ 2 total")
 }
 
 func TestBuildMarkdown_FailHeading(t *testing.T) {

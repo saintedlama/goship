@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"sort"
 	"strings"
@@ -151,26 +152,35 @@ func githubStatus(action string) string {
 	}
 }
 
-func githubCoverageEmoji(pct float64) string {
+func githubCoverageSquare(pct float64) string {
 	switch {
 	case pct >= 80:
-		return "🟢"
+		return "🟩"
 	case pct >= 60:
-		return "🟡"
+		return "🟨"
 	default:
-		return "🔴"
+		return "🟥"
 	}
 }
 
-func githubGateText(d Data) string {
-	enabled, ok := coverageGate(d)
-	if !enabled {
-		return gateText(d)
+// githubCoverageBar renders a GitHub-friendly coverage bar. HTML styling is
+// stripped by GitHub's Markdown sanitizer, so emoji squares are the most
+// reliable visual bar in step summaries.
+func githubCoverageBar(pct float64, width int) string {
+	if width <= 0 {
+		return ""
 	}
-	if ok {
-		return "✅ " + gateText(d)
+	if pct < 0 {
+		pct = 0
 	}
-	return "❌ " + gateText(d)
+	if pct > 100 {
+		pct = 100
+	}
+	filled := int(math.Round(pct / 100 * float64(width)))
+	if filled > width {
+		filled = width
+	}
+	return strings.Repeat(githubCoverageSquare(pct), filled) + strings.Repeat("⬜", width-filled)
 }
 
 func escapeAnnotationData(s string) string {
@@ -195,20 +205,20 @@ func buildSummaryMarkdown(data Data) string {
 	sb.WriteString("# 🚢 GoShip Summary\n\n")
 
 	if testResults != nil {
-		status := "✅ PASS"
+		status := "PASS"
 		if testResults.Failed() > 0 || testResults.BuildError != "" {
-			status = "❌ FAIL"
+			status = "FAIL"
 		}
 		sb.WriteString(fmt.Sprintf("- 🧪 **Tests:** %s — %s\n", status, summaryCounts(testResults)))
 	}
 
 	if coverageResults != nil {
-		line := fmt.Sprintf("- 📊 **Statement coverage:** %s %.1f%% `%s`",
-			githubCoverageEmoji(coverageResults.Total), coverageResults.Total, coverageBar(coverageResults.Total, 12))
+		line := fmt.Sprintf("- 📊 **Statement coverage:** %.1f%% %s",
+			coverageResults.Total, githubCoverageBar(coverageResults.Total, 10))
 		if enabled, ok := coverageGate(data); enabled {
-			status := "✅"
+			status := "passed"
 			if !ok {
-				status = "❌"
+				status = "failed"
 			}
 			line += fmt.Sprintf(" (minimum %.0f%% statements: %s)", data.MinCoverage, status)
 		}
@@ -229,11 +239,7 @@ func buildTestMarkdown(results *tester.Results, slowest int) string {
 	}
 	_, prefix := commonRoot(pkgNames)
 
-	testStatus := "✅"
-	if results.Failed() > 0 || results.BuildError != "" {
-		testStatus = "❌"
-	}
-	fmt.Fprintf(&b, "## %s Tests\n", testStatus)
+	fmt.Fprintln(&b, "## 🧪 Tests")
 	fmt.Fprintln(&b)
 
 	// Per-package table.
@@ -310,13 +316,9 @@ func buildTestMarkdown(results *tester.Results, slowest int) string {
 	fmt.Fprintln(&b, "### 📋 Test Summary")
 	fmt.Fprintln(&b)
 	if results.BuildError != "" {
-		fmt.Fprintln(&b, "❌ build failed")
+		fmt.Fprintln(&b, "build failed")
 	} else {
-		status := "✅"
-		if results.HasFailures() {
-			status = "❌"
-		}
-		fmt.Fprintf(&b, "%s %s\n", status, summaryCounts(results))
+		fmt.Fprintln(&b, summaryCounts(results))
 	}
 
 	return b.String()
@@ -356,19 +358,19 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 		fmt.Fprintln(&b, "| Package | Coverage |")
 		fmt.Fprintln(&b, "|---------|----------|")
 		for _, e := range entries {
-			fmt.Fprintf(&b, "| `%s` | %s `%s` %.1f%% |\n",
-				e.short, githubCoverageEmoji(e.pkg.Percent), coverageBar(e.pkg.Percent, 12), e.pkg.Percent)
+			fmt.Fprintf(&b, "| `%s` | %s %.1f%% |\n",
+				e.short, githubCoverageBar(e.pkg.Percent, 10), e.pkg.Percent)
 		}
 		fmt.Fprintln(&b)
 	}
 
 	fmt.Fprintln(&b, "### 📊 Coverage Summary")
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "%d package(s), %s `%s` %.1f%% statements\n",
-		len(results.Packages), githubCoverageEmoji(results.Total), coverageBar(results.Total, 12), results.Total)
+	fmt.Fprintf(&b, "%d package(s), %s %.1f%% statements\n",
+		len(results.Packages), githubCoverageBar(results.Total, 10), results.Total)
 	if enabled, _ := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
 		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, githubGateText(Data{Coverage: results, MinCoverage: minCoverage}))
+		fmt.Fprintln(&b, gateText(Data{Coverage: results, MinCoverage: minCoverage}))
 	}
 	fmt.Fprintln(&b)
 

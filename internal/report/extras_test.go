@@ -118,6 +118,23 @@ func TestTerminal_CoverageGate(t *testing.T) {
 	}
 }
 
+func TestGitHubCoverageBar(t *testing.T) {
+	tests := []struct {
+		pct  float64
+		want string
+	}{
+		{0, "⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜"},
+		{50, "🟥🟥🟥🟥🟥⬜⬜⬜⬜⬜"},
+		{70, "🟨🟨🟨🟨🟨🟨🟨⬜⬜⬜"},
+		{100, "🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩"},
+	}
+	for _, tc := range tests {
+		if got := githubCoverageBar(tc.pct, 10); got != tc.want {
+			t.Errorf("githubCoverageBar(%v) = %q, want %q", tc.pct, got, tc.want)
+		}
+	}
+}
+
 func TestGitHubMarkdown_SlowestFlakyAndGate(t *testing.T) {
 	md := buildGitHubMarkdown(Data{
 		Tests:       rerunResults(),
@@ -131,8 +148,8 @@ func TestGitHubMarkdown_SlowestFlakyAndGate(t *testing.T) {
 		"### 🐢 Slowest Tests",
 		"| 1.500s | `TestSlow` | `pkg` |",
 		"4 total, 4 passed, 0 failed, 0 skipped, 1 flaky",
-		"- 📊 **Statement coverage:** 🟡 70.0% `████████░░░░` (minimum 80% statements: ❌)",
-		"❌ minimum 80.0% statements: failed (70.0% measured)",
+		"- 📊 **Statement coverage:** 70.0% 🟨🟨🟨🟨🟨🟨🟨⬜⬜⬜ (minimum 80% statements: failed)",
+		"minimum 80.0% statements: failed (70.0% measured)",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown missing %q:\n%s", want, md)
