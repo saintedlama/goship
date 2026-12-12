@@ -66,6 +66,27 @@ func TestTerminalReporter_AllPassing(t *testing.T) {
 	assert.True(t, testsSummaryIdx < covIdx && covIdx < covBarIdx && covBarIdx < covSummaryIdx)
 }
 
+func TestTerminalReporter_StatementCounts(t *testing.T) {
+	var out bytes.Buffer
+	rep := &TerminalReporter{Out: &out}
+
+	err := rep.Report(Data{
+		Coverage: &coverage.Results{
+			Total: 75,
+			Packages: []*coverage.PackageCoverage{
+				{Name: "example.com/m/a", Percent: 75, Covered: 30, Total: 40},
+				{Name: "example.com/m/b", Percent: 75, Covered: 15, Total: 20},
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	got := out.String()
+	assert.Contains(t, got, "30/40 stmts")
+	assert.Contains(t, got, "15/20 stmts")
+	assert.Contains(t, got, "2 package(s), 45/60 statements, 75.0%")
+}
+
 func TestTerminalReporter_StreamedSkipsDuplicatePackageTable(t *testing.T) {
 	var out bytes.Buffer
 	rep := &TerminalReporter{Out: &out}

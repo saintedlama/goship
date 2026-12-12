@@ -232,14 +232,23 @@ func (t *TerminalReporter) renderCoverage(b *strings.Builder, results *coverage.
 		type covEntry struct {
 			short string
 			pkg   *coverage.PackageCoverage
+			stmts string
 		}
 		entries := make([]covEntry, len(results.Packages))
 		maxLen := 0
+		maxStmtLen := 0
 		for i, pkg := range results.Packages {
 			short := stripPrefix(pkg.Name, prefix)
-			entries[i] = covEntry{short: short, pkg: pkg}
+			stmts := ""
+			if pkg.Total > 0 {
+				stmts = fmt.Sprintf("%d/%d stmts", pkg.Covered, pkg.Total)
+			}
+			entries[i] = covEntry{short: short, pkg: pkg, stmts: stmts}
 			if len(short) > maxLen {
 				maxLen = len(short)
+			}
+			if len(stmts) > maxStmtLen {
+				maxStmtLen = len(stmts)
 			}
 		}
 		sort.Slice(entries, func(i, j int) bool {
@@ -249,13 +258,21 @@ func (t *TerminalReporter) renderCoverage(b *strings.Builder, results *coverage.
 		for _, e := range entries {
 			bar := t.colorCoverage(e.pkg.Percent, coverageBar(e.pkg.Percent, 12))
 			pct := t.colorCoverage(e.pkg.Percent, fmt.Sprintf("%5.1f%%", e.pkg.Percent))
-			fmt.Fprintf(b, "  %-*s  %s  %s\n", maxLen, e.short, bar, pct)
+			if maxStmtLen > 0 {
+				fmt.Fprintf(b, "  %-*s  %s  %s  %-*s\n", maxLen, e.short, bar, pct, maxStmtLen, e.stmts)
+			} else {
+				fmt.Fprintf(b, "  %-*s  %s  %s\n", maxLen, e.short, bar, pct)
+			}
 		}
 		fmt.Fprintln(b)
 	}
 
 	fmt.Fprintf(b, "  %s\n", t.bold("Summary"))
-	fmt.Fprintf(b, "    %d package(s), %.1f%% statements\n", len(results.Packages), results.Total)
+	if covered, total := coverageStatements(results); total > 0 {
+		fmt.Fprintf(b, "    %d package(s), %d/%d statements, %.1f%%\n", len(results.Packages), covered, total, results.Total)
+	} else {
+		fmt.Fprintf(b, "    %d package(s), %.1f%% statements\n", len(results.Packages), results.Total)
+	}
 	if enabled, ok := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
 		text := gateText(Data{Coverage: results, MinCoverage: minCoverage})
 		if ok {

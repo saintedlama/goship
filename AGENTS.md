@@ -6,7 +6,7 @@ GoShip is scoped to **test execution, statement coverage, and repository hygiene
 
 ## What It Does
 
-- Runs `go test -json` (default package pattern `./...`), streams live output, and ends with Checks, Tests, and Statement Coverage sections (header, details, summary).
+- Runs `go test -json` (default package pattern `./...`), streams live output, and ends with Checks, Tests, and Statement Coverage sections (header, details, summary). Coverage rows include covered/total statement counts.
 - Repository checks (`--checks`, default `gofmt,vet,tidy`; `--checks none` or `--no-checks` disables): formatting, vet, and module tidiness.
 - Statement coverage gate (`--min-coverage`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
 - End-of-run reporters chosen from environment capabilities: `terminal` (fallback), `github` (step summary, annotations), `gitlab` (collapsible log sections and a `Total statement coverage: N%` line).
