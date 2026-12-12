@@ -259,8 +259,16 @@ func TestRun_Success(t *testing.T) {
 	t.Setenv("GITHUB_OUTPUT", "")
 
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"-C", dir, "--no-checks", "--no-coverage", "--format", "quiet"}, &stdout, &stderr)
-	assert.Equal(t, 0, code)
+	code := run([]string{
+		"-C", dir,
+		"--no-checks",
+		"--no-coverage",
+		"--min-coverage", "0",
+		"--export", "none",
+		"--reporter", "terminal",
+		"--format", "quiet",
+	}, &stdout, &stderr)
+	assert.Equal(t, 0, code, "stderr: %s", stderr.String())
 	assert.Contains(t, stdout.String(), "1 passed")
 }
 
