@@ -118,6 +118,23 @@ func TestTerminal_CoverageGate(t *testing.T) {
 	}
 }
 
+func TestGitHubCoverageBar(t *testing.T) {
+	tests := []struct {
+		pct  float64
+		want string
+	}{
+		{0, "&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;"},
+		{50, "🟥🟥🟥🟥🟥&emsp;&emsp;&emsp;&emsp;&emsp;"},
+		{70, "🟨🟨🟨🟨🟨🟨🟨&emsp;&emsp;&emsp;"},
+		{100, "🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩"},
+	}
+	for _, tc := range tests {
+		if got := githubCoverageBar(tc.pct, 10); got != tc.want {
+			t.Errorf("githubCoverageBar(%v) = %q, want %q", tc.pct, got, tc.want)
+		}
+	}
+}
+
 func TestGitHubMarkdown_SlowestFlakyAndGate(t *testing.T) {
 	md := buildGitHubMarkdown(Data{
 		Tests:       rerunResults(),

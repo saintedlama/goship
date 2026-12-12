@@ -143,19 +143,6 @@ func TestBuildCoverageMarkdown_Heading(t *testing.T) {
 	assert.Contains(t, md, "Statement Coverage")
 }
 
-func TestMermaidLabel(t *testing.T) {
-	got := mermaidLabel("github.com/saintedlama/goship/internal/coverage")
-	assert.Equal(t, `"…/internal/coverage"`, got)
-}
-
-func TestBuildCoverageMarkdown_MermaidChart(t *testing.T) {
-	md := buildCoverageMarkdown(coverageResults(82.5), 0)
-	assert.Contains(t, md, "```mermaid")
-	assert.Contains(t, md, "xychart-beta")
-	assert.Contains(t, md, `x-axis ["bar", "foo"]`)
-	assert.Contains(t, md, "bar [55.0, 90.0]")
-}
-
 func TestBuildCoverageMarkdown_PackageTable(t *testing.T) {
 	md := buildCoverageMarkdown(coverageResults(72.0), 0)
 	assert.Contains(t, md, "`foo`")
