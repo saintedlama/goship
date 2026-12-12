@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0](https://github.com/saintedlama/goship/compare/v1.1.0...v2.0.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* GoShip v2 replaces the v1 Docker action. The `test`, `vet`, `fmt`, and `github-token` inputs are removed. Test execution and reporting are now configured with `coverage`, `min-coverage`, `rerun-fails`, `slowest`, `format`, `reporter`, `export`, and `export-dir`. Users must switch to `saintedlama/goship@v2` and add `actions/setup-go` when the action builds from source.
+
+### Features
+
+* add improve logging ([1663d8a](https://github.com/saintedlama/goship/commit/1663d8ad6898312c8ac4aa1e25e0597e7fa03323))
+* rewrite with test and coverage focus ([#10](https://github.com/saintedlama/goship/issues/10)) ([36b5f71](https://github.com/saintedlama/goship/commit/36b5f710e3d5a6f6cdd0a72bf1ce2d41f1c4d46f))
+
 ## [1.1.0](https://github.com/saintedlama/goship/compare/v1.0.0...v1.1.0) (2026-03-15)
 
 
