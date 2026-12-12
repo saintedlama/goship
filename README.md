@@ -136,7 +136,7 @@ Pick a threshold slightly below your current statement coverage so it only guard
           path: ${{ steps.goship.outputs.export-dir }}
 ```
 
-**5. Use the outputs** (about 1 minute). Later steps can read `steps.goship.outputs.coverage` (for example `81.2`), `passed`, `flaky`, and the path of each exported report. See [Action outputs](#action-outputs).
+**5. Use the outputs** (about 1 minute). Later steps can read `steps.goship.outputs.coverage` (for example `81.2`), test counts such as `tests-passed` and `tests-failed`, coverage counts such as `coverage-covered` and `coverage-total`, `passed`, `flaky`, and the path of each exported report. See [Action outputs](#action-outputs).
 
 If you use **GitHub Code Quality**, you can also publish the Cobertura report natively. See [Upload Coverage to GitHub Code Quality](#upload-coverage-to-github-code-quality).
 
@@ -168,7 +168,7 @@ goship
 
 If you pinned GoShip with `go get -tool`, run `go tool goship` instead. GoShip runs `go test ./...` with statement coverage, prints live per-package results, then Checks, Tests, and Statement Coverage sections. Repository checks (`gofmt`, `go vet`, `go mod tidy -diff`) run by default; disable them with `--no-checks` or `--checks none`.
 
-**3. Check the exit code** (about 30 seconds). GoShip exits `0` when everything passed and `1` on test failures, a missed statement coverage gate, a build error, or a runtime error. That makes it a drop-in for scripts and Git hooks:
+**3. Check the exit code** (about 30 seconds). GoShip exits `0` when everything passed and `1` on test failures, failed checks, build errors, a missed statement coverage gate, a runtime error, or invalid CLI usage. That makes it a drop-in for scripts and Git hooks:
 
 ```bash
 goship && echo "ship it"
@@ -452,7 +452,7 @@ GoShip flags have matching environment variables, except `--verbose`, `--help`, 
 | `--gotest-arg=ARG` | | | Pass `ARG` to `go test` unchanged |
 | `-- <args>` | | | Legacy raw pass-through for the complete argument list |
 
-Exit codes: `0` success, `1` test failures, failed checks, build errors, a missed statement coverage gate, or a runtime error.
+Exit codes: `0` success, `1` test failures, failed checks, build errors, a missed statement coverage gate, a runtime error, or invalid CLI usage.
 
 </details>
 
@@ -485,7 +485,12 @@ Exit codes: `0` success, `1` test failures, failed checks, build errors, a misse
 | Output | Description |
 |---|---|
 | `passed` | Whether tests, repository checks, and the statement coverage gate passed (`true` or `false`) |
+| `tests-passed` | Number of passing test cases |
+| `tests-failed` | Number of failing test cases |
+| `tests-skipped` | Number of skipped test cases |
 | `coverage` | Total statement coverage percentage with one decimal (empty when statement coverage is disabled) |
+| `coverage-covered` | Number of covered statements (empty when statement coverage is disabled) |
+| `coverage-total` | Number of total statements (empty when statement coverage is disabled) |
 | `flaky` | Number of tests that failed initially but passed on rerun |
 | `export-dir` | Workspace-relative directory containing exported report files |
 | `reports` | Comma-separated list of exported report file paths |

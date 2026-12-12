@@ -13,10 +13,13 @@ func TestWriteGitHubOutputs(t *testing.T) {
 	outFile := filepath.Join(t.TempDir(), "github_output")
 
 	err := WriteGitHubOutputs(outFile, Result{
-		Test:      StatusPassed,
-		Coverage:  StatusPassed,
-		ExportDir: "reports",
-		Exported:  []string{"reports/junit.xml", "reports/cobertura.xml"},
+		Test:         StatusPassed,
+		TestsPassed:  3,
+		TestsFailed:  1,
+		TestsSkipped: 2,
+		Coverage:     StatusPassed,
+		ExportDir:    "reports",
+		Exported:     []string{"reports/junit.xml", "reports/cobertura.xml"},
 		ExportedFiles: []ExportedFile{
 			{Name: "junit", Path: "reports/junit.xml"},
 			{Name: "cobertura", Path: "reports/cobertura.xml"},
@@ -28,6 +31,9 @@ func TestWriteGitHubOutputs(t *testing.T) {
 	require.NoError(t, err)
 	got := string(raw)
 	assert.Contains(t, got, "passed=true\n")
+	assert.Contains(t, got, "tests-passed=3\n")
+	assert.Contains(t, got, "tests-failed=1\n")
+	assert.Contains(t, got, "tests-skipped=2\n")
 	assert.Contains(t, got, "export-dir=reports\n")
 	assert.Contains(t, got, "reports=reports/junit.xml,reports/cobertura.xml\n")
 	assert.Contains(t, got, "junit-report=reports/junit.xml\n")
