@@ -1,0 +1,56 @@
+package report
+
+import (
+	"fmt"
+
+	"github.com/saintedlama/goship/internal/tester"
+)
+
+// coverageGate reports whether a minimum coverage threshold is configured and,
+// if so, whether the measured total coverage satisfies it.
+func coverageGate(d Data) (enabled, passed bool) {
+	if d.MinCoverage <= 0 || d.Coverage == nil {
+		return false, true
+	}
+	return true, d.Coverage.Total >= d.MinCoverage
+}
+
+// gateText describes the coverage gate outcome, e.g. "minimum 80.0%: passed".
+func gateText(d Data) string {
+	_, ok := coverageGate(d)
+	if ok {
+		return fmt.Sprintf("minimum %.1f%%: passed", d.MinCoverage)
+	}
+	return fmt.Sprintf("minimum %.1f%%: failed (%.1f%% measured)", d.MinCoverage, d.Coverage.Total)
+}
+
+// slowParts returns a slow test name and its package relative to prefix.
+func slowParts(st tester.SlowTest, prefix string) (name, pkg string) {
+	return st.Name, stripPrefix(st.Package, prefix)
+}
+
+// flakyDescription returns e.g. "passed on attempt 2".
+func flakyDescription(ft tester.FlakyTest) string {
+	return fmt.Sprintf("passed on attempt %d", ft.Attempts)
+}
+
+// testPrefix returns the common package prefix across the result packages.
+func testPrefix(results *tester.Results) string {
+	names := make([]string, len(results.Packages))
+	for i, p := range results.Packages {
+		names[i] = p.Name
+	}
+	_, prefix := commonRoot(names)
+	return prefix
+}
+
+// summaryCounts renders "N total, N passed, N failed, N skipped" plus a
+// trailing flaky count when any test needed a rerun.
+func summaryCounts(results *tester.Results) string {
+	passed, failed, skipped := results.Passed(), results.Failed(), results.Skipped()
+	s := fmt.Sprintf("%d total, %d passed, %d failed, %d skipped", passed+failed+skipped, passed, failed, skipped)
+	if n := results.Flaky(); n > 0 {
+		s += fmt.Sprintf(", %d flaky", n)
+	}
+	return s
+}

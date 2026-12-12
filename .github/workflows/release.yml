@@ -26,9 +26,10 @@ jobs:
           release-type: go
           target-branch: main
 
-  # Keep the floating major version tag (e.g. v1) pointing at the latest
-  # patch release so users can pin to `uses: saintedlama/goship@v1`.
-  retag:
+  # Build cross-platform release binaries, upload checksums & assets to the
+  # GitHub Release, and keep the floating major version tag (e.g. v2) pointing
+  # at the latest release so users can pin to `uses: saintedlama/goship@v2`.
+  release-assets:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
     runs-on: ubuntu-latest
@@ -36,11 +37,51 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
 
-      - name: push major version tag
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build release binaries
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          COMMIT: ${{ github.sha }}
         run: |
-          TAG="${{ needs.release-please.outputs.tag_name }}"
-          MAJOR=$(echo "$TAG" | cut -d. -f1)
+          set -euo pipefail
+          DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          LDFLAGS="-s -w -X main.version=${TAG} -X main.commit=${COMMIT} -X main.date=${DATE}"
+          mkdir -p dist
+
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            EXT=""
+            if [[ "$GOOS" == "windows" ]]; then
+              EXT=".exe"
+            fi
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
+              go build -trimpath -ldflags="$LDFLAGS" -o "dist/goship-${GOOS}-${GOARCH}${EXT}" .
+          done
+
+          (
+            cd dist
+            sha256sum goship-* > checksums.txt
+          )
+
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release upload "$TAG" dist/* --clobber
+
+      - name: Push major version tag
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          MAJOR="$(echo "$TAG" | cut -d. -f1)"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git tag -fa "$MAJOR" -m "Release $TAG"

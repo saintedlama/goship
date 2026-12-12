@@ -1,0 +1,156 @@
+package action
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/saintedlama/goship/internal/report"
+)
+
+func writeModule(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
+	}
+	chdirBack(t) // registered after TempDir so cwd is restored before cleanup
+	return dir
+}
+
+func chdirBack(t *testing.T) {
+	t.Helper()
+	orig, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.Chdir(orig) })
+}
+
+func quietReporter(buf *bytes.Buffer) report.Reporter {
+	return &report.TerminalReporter{Out: buf}
+}
+
+const halfCovered = `package m
+
+func A() int { return 1 }
+
+func B() int {
+	x := 1
+	x++
+	x++
+	return x
+}
+`
+
+const halfCoveredTest = `package m
+
+import "testing"
+
+func TestA(t *testing.T) {
+	if A() != 1 {
+		t.Fatal("bad")
+	}
+}
+`
+
+func TestRun_CoverageGate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	dir := writeModule(t, map[string]string{
+		"go.mod":    "module example.com/m\n\ngo 1.21\n",
+		"m.go":      halfCovered,
+		"m_test.go": halfCoveredTest,
+	})
+
+	var buf bytes.Buffer
+	res, err := Run(Config{
+		WorkingDirectory: dir,
+		Coverage:         true,
+		MinCoverage:      95,
+		Reporter:         quietReporter(&buf),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusPassed, res.Test)
+	assert.Equal(t, StatusFailed, res.Coverage)
+	assert.False(t, res.Passed())
+	assert.True(t, res.HasCoverage)
+	assert.Less(t, res.CoveragePct, 95.0)
+	assert.Contains(t, buf.String(), "Coverage below minimum")
+
+	buf.Reset()
+	res, err = Run(Config{
+		WorkingDirectory: dir,
+		Coverage:         true,
+		MinCoverage:      10,
+		Reporter:         quietReporter(&buf),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusPassed, res.Coverage)
+	assert.True(t, res.Passed())
+	assert.Contains(t, buf.String(), "minimum 10.0%: passed")
+}
+
+const flakyTest = `package m
+
+import (
+	"os"
+	"testing"
+)
+
+func TestFlaky(t *testing.T) {
+	marker := os.Getenv("GOSHIP_TEST_MARKER")
+	if _, err := os.Stat(marker); err != nil {
+		_ = os.WriteFile(marker, []byte("x"), 0o600)
+		t.Fatal("first attempt fails")
+	}
+}
+`
+
+func TestRun_RerunFailsMarksFlaky(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	marker := filepath.Join(t.TempDir(), "marker")
+	t.Setenv("GOSHIP_TEST_MARKER", marker)
+	dir := writeModule(t, map[string]string{
+		"go.mod":    "module example.com/m\n\ngo 1.21\n",
+		"m.go":      "package m\n",
+		"m_test.go": flakyTest,
+	})
+
+	var buf bytes.Buffer
+	res, err := Run(Config{
+		WorkingDirectory: dir,
+		RerunFails:       2,
+		Slowest:          3,
+		Reporter:         quietReporter(&buf),
+	})
+	require.NoError(t, err)
+	assert.True(t, res.Passed())
+	assert.Equal(t, 1, res.Flaky)
+	assert.Contains(t, buf.String(), "Flaky Tests")
+	assert.Contains(t, buf.String(), "1 flaky")
+}
+
+func TestRun_WithoutRerunFlakyTestFails(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	marker := filepath.Join(t.TempDir(), "marker")
+	t.Setenv("GOSHIP_TEST_MARKER", marker)
+	dir := writeModule(t, map[string]string{
+		"go.mod":    "module example.com/m\n\ngo 1.21\n",
+		"m.go":      "package m\n",
+		"m_test.go": flakyTest,
+	})
+
+	var buf bytes.Buffer
+	res, err := Run(Config{WorkingDirectory: dir, Reporter: quietReporter(&buf)})
+	require.NoError(t, err)
+	assert.False(t, res.Passed())
+	assert.Equal(t, 0, res.Flaky)
+}

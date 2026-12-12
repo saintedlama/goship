@@ -24,6 +24,18 @@ Thank you for your interest in contributing to goship! We welcome contributions 
 - Keep commits focused, well-documented, and follow [Conventional Commits](https://www.conventionalcommits.org/).
 - If you're introducing a new feature, please include corresponding tests and documentation updates.
 
+## Local Checks
+
+Run the same checks CI runs before opening a pull request:
+
+```bash
+make test          # runs the tests with goship itself (min coverage 75, rerun-fails 1)
+go vet ./...
+gofmt -l .
+```
+
+`gofmt -l .` should print nothing. See [AGENTS.md](AGENTS.md) for the full development conventions and the repository layout.
+
 ## Commit Message Guidelines
 
 This project strictly follows the [Conventional Commits](https://www.conventionalcommits.org/) specification (`<type>(<scope>): <description>`). This enables automated changelogs and semantic releases.

@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/saintedlama/goship/internal/coverage"
-	"github.com/saintedlama/goship/internal/format"
+	"github.com/saintedlama/goship/internal/export"
 	"github.com/saintedlama/goship/internal/report"
 	"github.com/saintedlama/goship/internal/tester"
-	"github.com/saintedlama/goship/internal/vet"
 )
 
-// StepStatus represents the outcome of a single action step.
+// StepStatus represents the outcome of a single step.
 type StepStatus string
 
 const (
@@ -22,80 +22,152 @@ const (
 	StatusDisabled StepStatus = "disabled"
 )
 
+// ExportedFile records an exported report file with its exporter name and path.
+type ExportedFile struct {
+	Name string
+	Path string
+}
+
 // Result holds the per-step outcome of a Run.
 type Result struct {
-	Test     StepStatus
-	Coverage StepStatus
-	Vet      StepStatus
-	Fmt      StepStatus
+	Test          StepStatus
+	Coverage      StepStatus
+	CoveragePct   float64 // total coverage percentage; valid when HasCoverage
+	HasCoverage   bool
+	Flaky         int // tests that failed initially but passed on rerun
+	ExportDir     string
+	Exported      []string
+	ExportedFiles []ExportedFile
 }
 
-// Passed reports whether every enabled step passed.
+// Passed reports whether tests passed.
 func (r Result) Passed() bool {
-	return r.Test != StatusFailed &&
-		r.Coverage != StatusFailed &&
-		r.Vet != StatusFailed &&
-		r.Fmt != StatusFailed
+	return r.Test != StatusFailed && r.Coverage != StatusFailed
 }
 
-// Config holds all configuration parsed from GitHub Actions inputs.
+// Config holds configuration for running GoShip test and coverage checks.
 type Config struct {
-	Token            string
 	WorkingDirectory string
-	Test             bool // whether to run go test and report results
-	Coverage         bool // whether to collect and report coverage
-	Vet              bool // whether to run go vet and report results
-	Fmt              bool // whether to run gofmt and report unformatted files
+	Coverage         bool     // whether to collect and report coverage
+	TestArgs         []string // extra arguments passed through to go test
+	MinCoverage      float64  // minimum total coverage percentage; 0 disables the gate
+	RerunFails       int      // rerun failed tests up to N times; 0 disables
+	Slowest          int      // number of slowest tests to list; 0 disables
+	ModulePath       string
+	Formatter        report.TestFormatter
+	Reporter         report.Reporter
+	ExportDir        string
+	Exporters        []export.Exporter
 }
 
-// Run executes the action. It returns a Result describing each step's
-// outcome and a non-nil error only when the action itself cannot complete
-// (e.g. cannot change directory, cannot write summary). All enabled steps
-// are always run regardless of prior failures.
-func Run(cfg Config) error {
-	slog.Info("changing working directory", "dir", cfg.WorkingDirectory)
-	if err := os.Chdir(cfg.WorkingDirectory); err != nil {
-		slog.Error("failed to change directory", "err", err)
-		return fmt.Errorf("change working directory to %q: %w", cfg.WorkingDirectory, err)
+// Run executes go test (with optional coverage), exports report files, and
+// writes the console/CI summary report.
+func Run(cfg Config) (Result, error) {
+	res := Result{
+		Test:     StatusDisabled,
+		Coverage: StatusDisabled,
+	}
+
+	if cfg.WorkingDirectory != "" && cfg.WorkingDirectory != "." {
+		slog.Info("changing working directory", "dir", cfg.WorkingDirectory)
+		if err := os.Chdir(cfg.WorkingDirectory); err != nil {
+			slog.Error("failed to change directory", "err", err)
+			return res, fmt.Errorf("change working directory to %q: %w", cfg.WorkingDirectory, err)
+		}
 	}
 
 	testResults, coverageResults, err := runTests(cfg)
-
 	if err != nil {
-		return fmt.Errorf("run tests: %w", err)
+		return res, fmt.Errorf("run tests: %w", err)
+	}
+	if testResults != nil {
+		if testResults.HasFailures() || testResults.BuildError != "" {
+			res.Test = StatusFailed
+		} else {
+			res.Test = StatusPassed
+		}
+	}
+	if testResults != nil {
+		res.Flaky = testResults.Flaky()
+	}
+	if coverageResults != nil {
+		res.Coverage = StatusPassed
+		res.HasCoverage = true
+		res.CoveragePct = coverageResults.Total
+		if cfg.MinCoverage > 0 && coverageResults.Total < cfg.MinCoverage {
+			slog.Warn("coverage below minimum", "total", coverageResults.Total, "minimum", cfg.MinCoverage)
+			res.Coverage = StatusFailed
+		}
 	}
 
-	vetResults, err := runVet(cfg)
-	if err != nil {
-		return fmt.Errorf("run vet: %w", err)
+	modulePath := cfg.ModulePath
+	if modulePath == "" {
+		modulePath = report.ReadModulePath(".")
 	}
 
-	fmtResults, err := runFmt(cfg)
-	if err != nil {
-		return fmt.Errorf("run fmt: %w", err)
+	var exportErr error
+	if len(cfg.Exporters) > 0 {
+		artifacts, err := export.RunDetailed(cfg.ExportDir, cfg.Exporters, export.Data{
+			Tests:      testResults,
+			Coverage:   coverageResults,
+			ModulePath: modulePath,
+		})
+		if len(artifacts) > 0 {
+			dir := cfg.ExportDir
+			if dir == "" {
+				dir = export.DefaultDir
+			}
+			res.ExportDir = workspacePath(cfg.WorkingDirectory, dir)
+			for _, a := range artifacts {
+				wsPath := workspacePath(cfg.WorkingDirectory, a.Path)
+				res.Exported = append(res.Exported, wsPath)
+				res.ExportedFiles = append(res.ExportedFiles, ExportedFile{
+					Name: a.Name,
+					Path: wsPath,
+				})
+			}
+		}
+		if err != nil {
+			slog.Error("failed to export reports", "err", err)
+			exportErr = fmt.Errorf("export reports: %w", err)
+		}
 	}
 
-	// Write summary
-	if testResults == nil {
-		testResults = &tester.Results{}
+	rep := cfg.Reporter
+	if rep == nil {
+		rep = report.Detect(report.DefaultEnv())
 	}
-	if err := report.WriteStepSummary(testResults, coverageResults, vetResults, fmtResults); err != nil {
-		slog.Error("failed to write step summary", "err", err)
-		return fmt.Errorf("write step summary: %w", err)
+	streamed := cfg.Formatter != nil && cfg.Formatter.Streamed()
+	if err := rep.Report(report.Data{
+		Tests:    testResults,
+		Coverage: coverageResults,
+		Streamed: streamed,
+		Exported: res.Exported,
+
+		Slowest:     cfg.Slowest,
+		MinCoverage: cfg.MinCoverage,
+	}); err != nil {
+		slog.Error("failed to write report", "reporter", rep.Name(), "err", err)
+		return res, fmt.Errorf("write report (%s): %w", rep.Name(), err)
 	}
 
-	return nil
+	if exportErr != nil {
+		return res, exportErr
+	}
+	return res, nil
+}
+
+func workspacePath(workingDir, rel string) string {
+	if rel == "" || filepath.IsAbs(rel) || workingDir == "" || workingDir == "." {
+		return filepath.ToSlash(filepath.Clean(rel))
+	}
+	return filepath.ToSlash(filepath.Clean(filepath.Join(workingDir, rel)))
 }
 
 // runTests runs go test and optionally collects a coverage profile.
-// Returns nil results (not an error) when cfg.Test is disabled.
 func runTests(cfg Config) (*tester.Results, *coverage.Results, error) {
-	if !cfg.Test {
-		return nil, nil, nil
-	}
-
 	slog.Info("running tests")
-	testArgs := []string{"./..."}
+	var testArgs []string
 	var profilePath string
 	if cfg.Coverage {
 		slog.Info("coverage enabled, preparing coverage profile")
@@ -110,10 +182,29 @@ func runTests(cfg Config) (*tester.Results, *coverage.Results, error) {
 		testArgs = append(testArgs, "-coverprofile="+profilePath)
 	}
 
-	results, err := tester.Run(cfg.WorkingDirectory, testArgs)
+	testArgs = append(testArgs, cfg.TestArgs...)
+	if !hasPackageArg(cfg.TestArgs) {
+		testArgs = append(testArgs, "./...")
+	}
+
+	var onEvent func(tester.Event)
+	if cfg.Formatter != nil {
+		onEvent = cfg.Formatter.OnEvent
+	}
+	results, err := tester.RunWithHandler(".", testArgs, onEvent)
+	if cfg.Formatter != nil {
+		cfg.Formatter.Done()
+	}
 	if err != nil {
 		slog.Error("test execution failed", "err", err)
 		return nil, nil, fmt.Errorf("run tests: %w", err)
+	}
+	if cfg.RerunFails > 0 && results.HasFailures() {
+		notify := func(msg string) { fmt.Fprintln(os.Stderr, msg) }
+		if err := tester.RerunFailed(".", rerunBaseArgs(cfg.TestArgs), results, cfg.RerunFails, tester.Run, notify); err != nil {
+			slog.Error("rerun of failed tests failed", "err", err)
+			return nil, nil, fmt.Errorf("rerun failed tests: %w", err)
+		}
 	}
 	slog.Info("tests completed", "passed", results.Passed(), "failed", results.Failed(), "skipped", results.Skipped())
 	if results.HasFailures() {
@@ -133,7 +224,7 @@ func runTests(cfg Config) (*tester.Results, *coverage.Results, error) {
 	var coverageResults *coverage.Results
 	if cfg.Coverage && profilePath != "" && results.BuildError == "" {
 		slog.Info("collecting coverage")
-		covResults, err := coverage.Run(cfg.WorkingDirectory, profilePath)
+		covResults, err := coverage.Run(".", profilePath)
 		if err != nil {
 			slog.Error("failed to collect coverage", "err", err)
 			return results, nil, fmt.Errorf("collect coverage: %w", err)
@@ -144,58 +235,31 @@ func runTests(cfg Config) (*tester.Results, *coverage.Results, error) {
 	return results, coverageResults, nil
 }
 
-// runVet runs go vet.
-// Returns nil results (not an error) when cfg.Vet is disabled.
-func runVet(cfg Config) (*vet.Results, error) {
-	if !cfg.Vet {
-		return nil, nil
-	}
-
-	slog.Info("running vet")
-	results, err := vet.Run(cfg.WorkingDirectory)
-	if err != nil {
-		slog.Error("vet execution failed", "err", err)
-		return nil, fmt.Errorf("run vet: %w", err)
-	}
-	if results.HasIssues() {
-		slog.Warn("vet found issues", "count", len(results.Findings))
-		for _, f := range results.Findings {
-			slog.Warn("vet finding", "analyzer", f.Analyzer, "location", f.Posn, "message", f.Message)
+func hasPackageArg(args []string) bool {
+	for _, arg := range args {
+		if isPackageArg(arg) {
+			return true
 		}
-	}
-	if results.BuildError != "" {
-		slog.Error("build error during vet", "buildError", results.BuildError)
-	}
-	return results, nil
-}
-
-// runFmt runs gofmt.
-// Returns nil results (not an error) when cfg.Fmt is disabled.
-func runFmt(cfg Config) (*format.Results, error) {
-	if !cfg.Fmt {
-		return nil, nil
-	}
-
-	slog.Info("running gofmt")
-	results, err := format.Run(cfg.WorkingDirectory)
-	if err != nil {
-		slog.Error("gofmt execution failed", "err", err)
-		return nil, fmt.Errorf("run fmt: %w", err)
-	}
-	if results.HasIssues() {
-		slog.Warn("files need formatting", "count", len(results.Files))
-		for _, f := range results.Files {
-			slog.Warn("unformatted file", "file", f)
-		}
-	}
-	return results, nil
-}
-
-// ParseBool returns true for "1", "true", "yes" (case-insensitive), else false.
-func ParseBool(s string) bool {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "1", "true", "yes":
-		return true
 	}
 	return false
+}
+
+func isPackageArg(arg string) bool {
+	return arg == "." || arg == "..." ||
+		strings.HasPrefix(arg, "./") || strings.HasPrefix(arg, "../") ||
+		strings.HasPrefix(arg, `.\`) || strings.HasPrefix(arg, `..\`) ||
+		strings.HasSuffix(arg, "/...")
+}
+
+// rerunBaseArgs returns the go test flags to reuse when rerunning failed
+// tests: package patterns are dropped because reruns target explicit packages.
+func rerunBaseArgs(args []string) []string {
+	var out []string
+	for i, arg := range args {
+		if isPackageArg(arg) && !(i > 0 && strings.TrimLeft(args[i-1], "-") == "coverpkg") {
+			continue
+		}
+		out = append(out, arg)
+	}
+	return out
 }

@@ -37,6 +37,20 @@ func TestParseProfile_PackageNames(t *testing.T) {
 	assert.Equal(t, "github.com/foo/baz", r.Packages[1].Name)
 }
 
+func TestParseProfile_SortsPackagesByName(t *testing.T) {
+	profile := `mode: set
+github.com/foo/zeta/z.go:1.1,2.1 1 1
+github.com/foo/alpha/a.go:1.1,2.1 1 1
+github.com/foo/mid/m.go:1.1,2.1 1 1
+`
+	r, err := ParseProfile(strings.NewReader(profile))
+	require.NoError(t, err)
+	require.Len(t, r.Packages, 3)
+	assert.Equal(t, "github.com/foo/alpha", r.Packages[0].Name)
+	assert.Equal(t, "github.com/foo/mid", r.Packages[1].Name)
+	assert.Equal(t, "github.com/foo/zeta", r.Packages[2].Name)
+}
+
 func TestParseProfile_PackagePercent_Weighted(t *testing.T) {
 	r, err := ParseProfile(strings.NewReader(sampleProfile))
 	require.NoError(t, err)
@@ -64,4 +78,22 @@ func TestParseProfile_Empty(t *testing.T) {
 	r, err := ParseProfile(strings.NewReader("mode: set\n"))
 	require.NoError(t, err)
 	assert.Empty(t, r.Packages)
+	assert.Empty(t, r.Files)
+}
+
+func TestParseProfile_FileLines(t *testing.T) {
+	profile := "mode: set\ngithub.com/foo/bar/file.go:10.1,11.5 2 1\ngithub.com/foo/bar/file.go:11.6,12.2 1 0\n"
+	r, err := ParseProfile(strings.NewReader(profile))
+	require.NoError(t, err)
+	require.Len(t, r.Files, 1)
+
+	fc := r.Files[0]
+	assert.Equal(t, "github.com/foo/bar/file.go", fc.Name)
+	assert.Equal(t, "github.com/foo/bar", fc.Package)
+	assert.Equal(t, []int{10, 11, 12}, fc.SortedLines())
+	assert.Equal(t, 1, fc.Lines[10])
+	assert.Equal(t, 1, fc.Lines[11]) // covered block wins over uncovered overlap on same line
+	assert.Equal(t, 0, fc.Lines[12])
+	assert.Equal(t, 3, fc.LinesFound())
+	assert.Equal(t, 2, fc.LinesHit())
 }

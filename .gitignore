@@ -13,6 +13,9 @@ bin/
 *.out
 coverage.html
 
+# Exported test and coverage reports
+reports/
+
 # Go workspace file
 go.work
 go.work.sum

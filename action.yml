@@ -1,43 +1,204 @@
-name: 'GoShip Reporter'
+name: 'GoShip'
 author: 'saintedlama'
-description: 'Run Go tests, coverage, vet, and fmt — and add beautiful results to the GitHub step summary.'
+description: 'Run Go tests and coverage with live console output, GitHub step summaries, and test/coverage report exports.'
 branding:
   icon: 'anchor'
   color: 'blue'
 
 inputs:
-  github-token:
-    description: 'GitHub token for API access'
-    required: false
-    default: ${{ github.token }}
   working-directory:
-    description: 'Working directory for the action'
+    description: 'Working directory to run tests in'
     required: false
     default: '.'
-  test:
-    description: 'Run go test and add results to the step summary'
-    required: false
-    default: 'true'
   coverage:
-    description: 'Collect coverage and add a coverage report to the step summary'
+    description: 'Collect and report test coverage'
     required: false
     default: 'true'
-  vet:
-    description: 'Run go vet and add results to the step summary; fails the action if issues are found'
+  format:
+    description: 'Live test output format (auto, pkgname, testname, dots, github, quiet)'
     required: false
-    default: 'true'
-  fmt:
-    description: 'Run gofmt and add results to the step summary; fails the action if files need formatting'
+    default: 'auto'
+  reporter:
+    description: 'Stdout/CI reporter (auto, terminal, github, gitlab)'
     required: false
-    default: 'true'
+    default: 'auto'
+  min-coverage:
+    description: 'Fail when total coverage is below this percentage (0 disables the gate)'
+    required: false
+    default: '0'
+  rerun-fails:
+    description: 'Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables)'
+    required: false
+    default: '0'
+  slowest:
+    description: 'Number of slowest tests to list in the summary (0 disables)'
+    required: false
+    default: '5'
+  export:
+    description: 'File exporters (junit, opentest, ctrf, tap, cobertura, lcov, coverprofile, jacoco, clover, all, none)'
+    required: false
+    default: 'junit,cobertura,lcov'
+  export-dir:
+    description: 'Directory to write exported report files'
+    required: false
+    default: 'reports'
+  args:
+    description: 'Extra arguments passed through to go test'
+    required: false
+    default: ''
+
+outputs:
+  passed:
+    description: 'Whether tests and the coverage gate passed (true or false)'
+    value: ${{ steps.run.outputs.passed }}
+  coverage:
+    description: 'Total coverage percentage with one decimal (empty when coverage is disabled)'
+    value: ${{ steps.run.outputs.coverage }}
+  flaky:
+    description: 'Number of tests that failed initially but passed on rerun'
+    value: ${{ steps.run.outputs.flaky }}
+  export-dir:
+    description: 'Directory containing exported report files (relative to workspace)'
+    value: ${{ steps.run.outputs.export-dir }}
+  reports:
+    description: 'Comma-separated list of exported report file paths'
+    value: ${{ steps.run.outputs.reports }}
+  junit-report:
+    description: 'Path to exported JUnit XML report (if enabled)'
+    value: ${{ steps.run.outputs.junit-report }}
+  opentest-report:
+    description: 'Path to exported Open Test Reporting XML report (if enabled)'
+    value: ${{ steps.run.outputs.opentest-report }}
+  ctrf-report:
+    description: 'Path to exported CTRF JSON report (if enabled)'
+    value: ${{ steps.run.outputs.ctrf-report }}
+  tap-report:
+    description: 'Path to exported TAP v14 report (if enabled)'
+    value: ${{ steps.run.outputs.tap-report }}
+  cobertura-report:
+    description: 'Path to exported Cobertura XML coverage report (if enabled)'
+    value: ${{ steps.run.outputs.cobertura-report }}
+  lcov-report:
+    description: 'Path to exported LCOV coverage report (if enabled)'
+    value: ${{ steps.run.outputs.lcov-report }}
+  coverprofile-report:
+    description: 'Path to exported Go coverprofile report (if enabled)'
+    value: ${{ steps.run.outputs.coverprofile-report }}
+  jacoco-report:
+    description: 'Path to exported JaCoCo XML coverage report (if enabled)'
+    value: ${{ steps.run.outputs.jacoco-report }}
+  clover-report:
+    description: 'Path to exported Clover XML coverage report (if enabled)'
+    value: ${{ steps.run.outputs.clover-report }}
 
 runs:
-  using: 'docker'
-  image: 'Dockerfile'
-  env:
-    GITHUB_TOKEN: ${{ inputs.github-token }}
-    WORKING_DIRECTORY: ${{ inputs.working-directory }}
-    TEST: ${{ inputs.test }}
-    COVERAGE: ${{ inputs.coverage }}
-    VET: ${{ inputs.vet }}
-    FMT: ${{ inputs.fmt }}
+  using: 'composite'
+  steps:
+    - id: run
+      name: Run GoShip
+      shell: bash
+      env:
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        COVERAGE: ${{ inputs.coverage }}
+        GOSHIP_FORMAT: ${{ inputs.format }}
+        GOSHIP_REPORTER: ${{ inputs.reporter }}
+        GOSHIP_MIN_COVERAGE: ${{ inputs.min-coverage }}
+        GOSHIP_RERUN_FAILS: ${{ inputs.rerun-fails }}
+        GOSHIP_SLOWEST: ${{ inputs.slowest }}
+        GOSHIP_EXPORTS: ${{ inputs.export }}
+        GOSHIP_EXPORT_DIR: ${{ inputs.export-dir }}
+        INPUT_ARGS: ${{ inputs.args }}
+        ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_REPO: ${{ github.action_repository }}
+        RUNNER_OS: ${{ runner.os }}
+        RUNNER_ARCH: ${{ runner.arch }}
+        RUNNER_TEMP: ${{ runner.temp }}
+      run: |
+        set -euo pipefail
+
+        os_name=""
+        ext=""
+        case "${RUNNER_OS}" in
+          Linux)   os_name="linux" ;;
+          macOS)   os_name="darwin" ;;
+          Windows) os_name="windows"; ext=".exe" ;;
+        esac
+
+        arch_name=""
+        case "${RUNNER_ARCH}" in
+          X64)   arch_name="amd64" ;;
+          ARM64) arch_name="arm64" ;;
+        esac
+
+        bin="${RUNNER_TEMP}/goship${ext}"
+
+        verify_sha256() {
+          local file="$1" expected="$2" actual=""
+          if command -v sha256sum >/dev/null 2>&1; then
+            actual="$(sha256sum "$file" | awk '{print $1}')"
+          elif command -v shasum >/dev/null 2>&1; then
+            actual="$(shasum -a 256 "$file" | awk '{print $1}')"
+          else
+            return 1
+          fi
+          [[ "$actual" == "$expected" ]]
+        }
+
+        resolve_release_tag() {
+          local repo="$1" ref="$2"
+          if [[ "$ref" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "$ref"
+            return 0
+          fi
+          if [[ "$ref" =~ ^v[0-9]+$ ]]; then
+            local auth_header=()
+            if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+              auth_header=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+            fi
+            curl -fsSL "${auth_header[@]}" "https://api.github.com/repos/${repo}/releases?per_page=20" 2>/dev/null \
+              | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' \
+              | sed -E 's/.*"([^"]+)"$/\1/' \
+              | grep -E "^${ref}\.[0-9]+\.[0-9]+$" \
+              | head -n 1 || true
+          fi
+        }
+
+        downloaded=false
+        if [[ -n "$os_name" && -n "$arch_name" && -n "${ACTION_REPO:-}" && -n "${ACTION_REF:-}" ]]; then
+          asset="goship-${os_name}-${arch_name}${ext}"
+          tag="$(resolve_release_tag "$ACTION_REPO" "$ACTION_REF")"
+          if [[ -n "$tag" ]]; then
+            base_url="https://github.com/${ACTION_REPO}/releases/download/${tag}"
+            checksums_file="${RUNNER_TEMP}/goship-checksums.txt"
+            if curl -fsSL -o "$checksums_file" "${base_url}/checksums.txt" 2>/dev/null \
+              && curl -fsSL -o "$bin" "${base_url}/${asset}" 2>/dev/null; then
+              expected="$(awk -v name="$asset" '$2 == name || $2 == ("*" name) { print $1; exit }' "$checksums_file")"
+              if [[ -n "$expected" ]] && verify_sha256 "$bin" "$expected"; then
+                chmod +x "$bin"
+                downloaded=true
+              else
+                rm -f "$bin"
+              fi
+            fi
+            rm -f "$checksums_file"
+          fi
+        fi
+
+        if [[ "$downloaded" != "true" ]]; then
+          if ! command -v go >/dev/null 2>&1; then
+            echo "::error::Go toolchain not found on PATH. Add actions/setup-go before goship." >&2
+            exit 1
+          fi
+          (
+            cd "$ACTION_PATH"
+            GOTOOLCHAIN=auto go build -trimpath -ldflags="-s -w" -o "$bin" .
+          )
+        fi
+
+        if [[ -n "${INPUT_ARGS:-}" ]]; then
+          read -ra extra_args <<< "$INPUT_ARGS"
+          exec "$bin" -- "${extra_args[@]}"
+        else
+          exec "$bin"
+        fi

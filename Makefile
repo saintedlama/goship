@@ -1,15 +1,16 @@
-BIN := bin/action
+BIN := bin/goship
+MIN_COVERAGE ?= 75
 
 .PHONY: build run test clean help
 
-build: ## Build the action binary
-	go build -o $(BIN) ./cmd/action
+build: ## Build the goship binary
+	go build -o $(BIN) .
 
-run: build ## Build and run the action locally
-	GITHUB_TOKEN=$(GITHUB_TOKEN) WORKING_DIRECTORY=$(or $(WORKING_DIRECTORY),.) ./$(BIN)
+run: build ## Build and run goship locally
+	./$(BIN) -C $(or $(WORKING_DIRECTORY),.)
 
-test: ## Run unit tests
-	go test ./...
+test: ## Run unit tests using goship (enforces MIN_COVERAGE)
+	go run . --min-coverage $(MIN_COVERAGE) --rerun-fails 1
 
 clean: ## Remove build artifacts
 	rm -rf bin/
