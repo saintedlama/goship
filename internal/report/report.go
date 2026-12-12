@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/saintedlama/goship/internal/coverage"
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/coverage"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 // Data holds the results collected from test and coverage runs.

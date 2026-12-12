@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 // CTRFExporter writes test results in Common Test Report Format (CTRF) JSON.

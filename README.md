@@ -138,13 +138,13 @@ If you use **GitHub Code Quality**, you can also publish the Cobertura report na
 **1. Install** (about 1 minute). You need Go installed:
 
 ```bash
-go install github.com/saintedlama/goship@latest
+go install github.com/saintedlama/goship/v2@latest
 ```
 
 Go 1.24+ can also pin GoShip as a module tool, so every developer and CI job uses the same version:
 
 ```bash
-go get -tool github.com/saintedlama/goship@latest
+go get -tool github.com/saintedlama/goship/v2@latest
 go tool goship
 ```
 
@@ -298,7 +298,7 @@ test:
     GOSHIP_MIN_COVERAGE: "80"
     GOSHIP_RERUN_FAILS: "1"
   script:
-    - go install github.com/saintedlama/goship@latest
+    - go install github.com/saintedlama/goship/v2@latest
     - goship
   coverage: '/Total statement coverage: (\d+(?:\.\d+)?)%/'
   artifacts:

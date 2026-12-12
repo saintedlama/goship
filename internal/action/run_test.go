@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/saintedlama/goship/internal/report"
+	"github.com/saintedlama/goship/v2/internal/report"
 )
 
 func writeModule(t *testing.T, files map[string]string) string {

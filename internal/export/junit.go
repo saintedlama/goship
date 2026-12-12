@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 // JUnitExporter writes test results in JUnit XML format.

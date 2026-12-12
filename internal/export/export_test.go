@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/saintedlama/goship/internal/coverage"
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/coverage"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 func TestResolve(t *testing.T) {

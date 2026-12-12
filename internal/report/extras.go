@@ -3,7 +3,7 @@ package report
 import (
 	"fmt"
 
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 // coverageGate reports whether a minimum statement coverage threshold is

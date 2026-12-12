@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/saintedlama/goship/internal/coverage"
-	"github.com/saintedlama/goship/internal/export"
-	"github.com/saintedlama/goship/internal/report"
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/coverage"
+	"github.com/saintedlama/goship/v2/internal/export"
+	"github.com/saintedlama/goship/v2/internal/report"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 // StepStatus represents the outcome of a single step.

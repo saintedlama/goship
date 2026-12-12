@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 // TestFormatter renders live `go test -json` events while tests execute.

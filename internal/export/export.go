@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/saintedlama/goship/internal/coverage"
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/coverage"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 // DefaultDir is the default directory where exported report files are written.
