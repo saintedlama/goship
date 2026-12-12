@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1](https://github.com/saintedlama/goship/compare/v2.3.0...v2.3.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* remove gh action output bloat ([#19](https://github.com/saintedlama/goship/issues/19)) ([1aed9fb](https://github.com/saintedlama/goship/commit/1aed9fb20d0ed012fbbe7661f8bb2ca2ac0c697d))
+
 ## [2.3.0](https://github.com/saintedlama/goship/compare/v2.2.0...v2.3.0) (2026-12-12)
 
 
