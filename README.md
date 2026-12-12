@@ -33,30 +33,32 @@ Checks
   ✓ tidy
 
 Tests
+  ✓   0.008s   12 passed  .
+  ✓   0.002s   17 passed  internal/action
+  ✓   0.002s   12 passed  internal/check
   ✓   0.001s    9 passed  internal/coverage
-  ✓   0.001s   12 passed  internal/export
-  ✓   0.001s   14 passed  internal/tester
-  ✓   2.060s           —  .
-  ✓   0.989s   43 passed  internal/report
-  ✓   8.292s    9 passed  internal/action
+  ✓   0.002s   12 passed  internal/export
+  ✓   0.003s   49 passed  internal/report
+  ✓   0.002s   14 passed  internal/tester
 
   Slowest Tests
-      3.190s  TestRun_RerunFailsMarksFlaky (internal/action)
-      2.450s  TestRun_CoverageGate (internal/action)
+      3.200s  TestRun_RerunFailsMarksFlaky (internal/action)
+      2.650s  TestRun_CoverageGate (internal/action)
 
   Summary
-    87 total, 87 passed, 0 failed, 0 skipped
+    125 total, 125 passed, 0 failed, 0 skipped
 
 Statement Coverage
-  .                  ░░░░░░░░░░░░    0.0%
-  internal/action    █████████░░░   73.1%
-  internal/coverage  ██████████░░   83.8%
-  internal/export    ██████████░░   83.9%
-  internal/report    ██████████░░   84.5%
-  internal/tester    ██████████░░   85.5%
+  .                  ████░░░░░░░░   34.4%  32/93 stmts
+  internal/action    █████████░░░   77.6%  118/152 stmts
+  internal/check     ███████████░   90.8%  59/65 stmts
+  internal/coverage  ██████████░░   83.8%  83/99 stmts
+  internal/export    ██████████░░   83.9%  380/453 stmts
+  internal/report    ██████████░░   84.5%  630/746 stmts
+  internal/tester    ██████████░░   85.5%  159/186 stmts
 
   Summary
-    6 package(s), 81.2% statements
+    7 package(s), 1461/1794 statements, 81.4%
     minimum 75.0% statements: passed
 ```
 
@@ -207,7 +209,7 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 - **Live output:** per-package, per-test, or dots formats while tests run. GitHub runs use collapsible groups.
 - **Tests section:** per-package pass counts and durations, failed test output, and an always-visible `total, passed, failed, skipped` summary.
 - **Repository checks:** `gofmt`, `go vet`, and `go mod tidy -diff` run by default; use `--checks` for a subset or `--no-checks` to disable.
-- **Statement Coverage section:** per-package bars sorted by name, plus the total.
+- **Statement Coverage section:** per-package bars, percentages, and covered/total statement counts, plus the total.
 - **Statement coverage gate:** `--min-coverage` fails the run below a threshold.
 - **Flaky detection:** `--rerun-fails` retries failed tests and reports the ones that recover.
 - **Slowest tests:** `--slowest` lists where your test time goes (default 5).

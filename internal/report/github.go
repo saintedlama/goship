@@ -413,19 +413,28 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 			return entries[i].short < entries[j].short
 		})
 
-		fmt.Fprintln(&b, "| Package | Coverage | % |")
-		fmt.Fprintln(&b, "|---------|----------|-------|")
+		fmt.Fprintln(&b, "| Package | Coverage | % | Statements |")
+		fmt.Fprintln(&b, "|---------|----------|-------|------------|")
 		for _, e := range entries {
-			fmt.Fprintf(&b, "| `%s` | %s | %.1f%% |\n",
-				e.short, githubCoverageBar(e.pkg.Percent, 10), e.pkg.Percent)
+			stmts := "—"
+			if e.pkg.Total > 0 {
+				stmts = fmt.Sprintf("%d/%d", e.pkg.Covered, e.pkg.Total)
+			}
+			fmt.Fprintf(&b, "| `%s` | %s | %.1f%% | %s |\n",
+				e.short, githubCoverageBar(e.pkg.Percent, 10), e.pkg.Percent, stmts)
 		}
 		fmt.Fprintln(&b)
 	}
 
 	fmt.Fprintln(&b, "### 📊 Coverage Summary")
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "%d package(s), %s %.1f%% statements\n",
-		len(results.Packages), githubCoverageBar(results.Total, 10), results.Total)
+	if covered, total := coverageStatements(results); total > 0 {
+		fmt.Fprintf(&b, "%d package(s), %d/%d statements, %s %.1f%%\n",
+			len(results.Packages), covered, total, githubCoverageBar(results.Total, 10), results.Total)
+	} else {
+		fmt.Fprintf(&b, "%d package(s), %s %.1f%% statements\n",
+			len(results.Packages), githubCoverageBar(results.Total, 10), results.Total)
+	}
 	if enabled, _ := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
 		fmt.Fprintln(&b)
 		fmt.Fprintln(&b, gateText(Data{Coverage: results, MinCoverage: minCoverage}))

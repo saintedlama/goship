@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/saintedlama/goship/v2/internal/check"
+	"github.com/saintedlama/goship/v2/internal/coverage"
 	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
@@ -24,6 +25,18 @@ func gateText(d Data) string {
 		return fmt.Sprintf("minimum %.1f%% statements: passed", d.MinCoverage)
 	}
 	return fmt.Sprintf("minimum %.1f%% statements: failed (%.1f%% measured)", d.MinCoverage, d.Coverage.Total)
+}
+
+// coverageStatements sums covered and total statements across packages.
+func coverageStatements(results *coverage.Results) (covered, total int) {
+	if results == nil {
+		return 0, 0
+	}
+	for _, pkg := range results.Packages {
+		covered += pkg.Covered
+		total += pkg.Total
+	}
+	return covered, total
 }
 
 func checksFailed(checks []check.Result) bool {

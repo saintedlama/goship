@@ -143,6 +143,21 @@ func TestBuildCoverageMarkdown_Heading(t *testing.T) {
 	assert.Contains(t, md, "Statement Coverage")
 }
 
+func TestBuildCoverageMarkdown_Statements(t *testing.T) {
+	md := buildCoverageMarkdown(&coverage.Results{
+		Total: 75,
+		Packages: []*coverage.PackageCoverage{
+			{Name: "example.com/m/a", Percent: 75, Covered: 30, Total: 40},
+			{Name: "example.com/m/b", Percent: 75, Covered: 15, Total: 20},
+		},
+	}, 0)
+
+	assert.Contains(t, md, "| Package | Coverage | % | Statements |")
+	assert.Contains(t, md, "| 75.0% | 30/40 |")
+	assert.Contains(t, md, "| 75.0% | 15/20 |")
+	assert.Contains(t, md, "2 package(s), 45/60 statements,")
+}
+
 func TestBuildCoverageMarkdown_PackageTable(t *testing.T) {
 	md := buildCoverageMarkdown(coverageResults(72.0), 0)
 	assert.Contains(t, md, "| Package | Coverage | % |")
