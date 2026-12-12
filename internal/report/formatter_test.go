@@ -95,7 +95,7 @@ func TestDotsFormatter_StreamsSymbols(t *testing.T) {
 	assert.Equal(t, "Tests\n  .FS\n\n", out.String())
 }
 
-func TestGitHubFormatter_GroupsPassAndExpandsFail(t *testing.T) {
+func TestGitHubFormatter_CompactPassAndFailureGroup(t *testing.T) {
 	var out bytes.Buffer
 	fmtr, err := SelectFormatter("github", Env{
 		Getenv:     mapEnv(nil),
@@ -108,13 +108,39 @@ func TestGitHubFormatter_GroupsPassAndExpandsFail(t *testing.T) {
 	fmtr.OnEvent(tester.Event{Action: "pass", Package: "example.com/mymod/ok", Test: "TestA", Elapsed: 0.001})
 	fmtr.OnEvent(tester.Event{Action: "pass", Package: "example.com/mymod/ok", Elapsed: 0.002})
 
+	fmtr.OnEvent(tester.Event{Action: "output", Package: "example.com/mymod/bad", Test: "TestPassing", Output: "passing noise\n"})
+	fmtr.OnEvent(tester.Event{Action: "pass", Package: "example.com/mymod/bad", Test: "TestPassing", Elapsed: 0.001})
 	fmtr.OnEvent(tester.Event{Action: "output", Package: "example.com/mymod/bad", Test: "TestB", Output: "fail log\n"})
 	fmtr.OnEvent(tester.Event{Action: "fail", Package: "example.com/mymod/bad", Test: "TestB", Elapsed: 0.003})
 	fmtr.OnEvent(tester.Event{Action: "fail", Package: "example.com/mymod/bad", Elapsed: 0.004})
 	fmtr.Done()
 
 	got := out.String()
-	assert.Contains(t, got, "::group::✅ ok (1 passed, 0.002s)\nok log\n::endgroup::\n")
-	assert.Contains(t, got, "❌ bad (1 failed, 0.004s)\nfail log\n")
-	assert.NotContains(t, got, "::group::❌ bad")
+	assert.Contains(t, got, githubStatus("pass")+" ok (1 passed, 0.002s)\n")
+	assert.NotContains(t, got, "ok log")
+	assert.Contains(t, got, "::group::"+githubStatus("fail")+" bad (1 failed, 1 passed, 0.004s)\nfail log\n::endgroup::\n")
+	assert.NotContains(t, got, "passing noise")
+	assert.NotContains(t, got, "::group::"+githubStatus("pass"))
+}
+
+func TestGitHubFormatter_FailureWithoutOutput(t *testing.T) {
+	var out bytes.Buffer
+	fmtr := newGitHubFormatter(Env{Out: &out, ModulePath: "example.com/m", Getenv: mapEnv(nil)})
+
+	fmtr.OnEvent(tester.Event{Action: "fail", Package: "example.com/m/bad", Test: "TestB", Elapsed: 0.001})
+	fmtr.OnEvent(tester.Event{Action: "fail", Package: "example.com/m/bad", Elapsed: 0.002})
+
+	got := out.String()
+	assert.Equal(t, githubStatus("fail")+" bad (1 failed, 0.002s)\n", got)
+}
+
+func TestGitHubFormatter_IncludesPackageLevelFailureOutput(t *testing.T) {
+	var out bytes.Buffer
+	fmtr := newGitHubFormatter(Env{Out: &out, ModulePath: "example.com/m", Getenv: mapEnv(nil)})
+
+	fmtr.OnEvent(tester.Event{Action: "output", Package: "example.com/m/bad", Output: "compile error\n"})
+	fmtr.OnEvent(tester.Event{Action: "fail", Package: "example.com/m/bad", Elapsed: 0.001})
+
+	got := out.String()
+	assert.Contains(t, got, "::group::"+githubStatus("fail")+" bad ("+formatCounts(0, 0, 0)+", 0.001s)\ncompile error\n::endgroup::\n")
 }

@@ -206,7 +206,7 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 
 ## ✨ Key Features
 
-- **Live output:** per-package, per-test, or dots formats while tests run. GitHub runs use collapsible groups.
+- **Live output:** per-package, per-test, or dots formats while tests run. GitHub runs print one line per package and expand only failed packages into collapsible groups.
 - **Tests section:** per-package pass counts and durations, failed test output, and an always-visible `total, passed, failed, skipped` summary.
 - **Repository checks:** `gofmt`, `go vet`, and `go mod tidy -diff` run by default; use `--checks` for a subset or `--no-checks` to disable.
 - **Statement Coverage section:** per-package bars, percentages, and covered/total statement counts, plus the total.
@@ -310,7 +310,7 @@ GoShip picks its reporter from the environment. Force one with `--reporter` (or 
 
 | Platform | Detected via | What you get |
 |---|---|---|
-| GitHub Actions | `GITHUB_ACTIONS=true` (or `GITHUB_STEP_SUMMARY`) | Markdown step summary, error and warning annotations, collapsible live groups, action outputs |
+| GitHub Actions | `GITHUB_ACTIONS=true` (or `GITHUB_STEP_SUMMARY`) | Markdown step summary, error and warning annotations, compact live package lines, collapsible failure groups, one-line log summary, action outputs |
 | GitLab CI | `GITLAB_CI=true` | Collapsible Tests and Statement Coverage log sections, a `Total statement coverage: N%` line, ANSI colors |
 | Anything else | fallback | Terminal output, colored when attached to a TTY |
 

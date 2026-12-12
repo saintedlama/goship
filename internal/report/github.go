@@ -84,7 +84,67 @@ func (g *GitHubReporter) Report(data Data) error {
 	if g.Capabilities.Annotations {
 		writeGitHubAnnotations(out, data)
 	}
-	return nil
+	return writeGitHubLogSummary(out, data)
+}
+
+// writeGitHubLogSummary prints one compact line for the job log. The detailed
+// tables remain in the GitHub Step Summary; this line keeps the log endpoint
+// useful without duplicating per-test output.
+func writeGitHubLogSummary(w io.Writer, data Data) error {
+	var parts []string
+
+	if len(data.Checks) > 0 {
+		status := "passed"
+		if checksFailed(data.Checks) {
+			status = "failed"
+		}
+		parts = append(parts, "Checks: "+status)
+	}
+
+	if data.Tests != nil {
+		switch {
+		case data.Tests.BuildError != "":
+			parts = append(parts, "Tests: build failed")
+		default:
+			passed := data.Tests.Passed()
+			failed := data.Tests.Failed()
+			skipped := data.Tests.Skipped()
+			total := passed + failed + skipped
+			if total == 0 {
+				parts = append(parts, "Tests: none")
+			} else {
+				line := fmt.Sprintf("Tests: %d/%d passed", passed, total)
+				if failed > 0 {
+					line += fmt.Sprintf(" (%d failed)", failed)
+				}
+				if skipped > 0 {
+					line += fmt.Sprintf(" (%d skipped)", skipped)
+				}
+				if flaky := data.Tests.Flaky(); flaky > 0 {
+					line += fmt.Sprintf(" (%d flaky)", flaky)
+				}
+				parts = append(parts, line)
+			}
+		}
+	}
+
+	if data.Coverage != nil {
+		line := fmt.Sprintf("Coverage: %.1f%%", data.Coverage.Total)
+		if enabled, ok := coverageGate(data); enabled {
+			status := "passed"
+			if !ok {
+				status = "failed"
+			}
+			line += fmt.Sprintf(" (min %.1f%%: %s)", data.MinCoverage, status)
+		}
+		parts = append(parts, line)
+	}
+
+	if len(parts) == 0 {
+		return nil
+	}
+	_, err := fmt.Fprintln(w, strings.Join(parts, " | "))
+	return err
 }
 
 func buildGitHubMarkdown(data Data) string {
