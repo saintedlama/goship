@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/saintedlama/goship/compare/v2.1.0...v2.2.0) (2026-12-12)
+
+
+### Features
+
+* add statement count to output ([#15](https://github.com/saintedlama/goship/issues/15)) ([8abd2bc](https://github.com/saintedlama/goship/commit/8abd2bc14f3c33e77772e961531c0ce62e2614aa))
+
 ## [2.1.0](https://github.com/saintedlama/goship/compare/v2.0.1...v2.1.0) (2026-12-12)
 
 
