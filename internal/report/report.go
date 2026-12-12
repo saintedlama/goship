@@ -1,187 +1,206 @@
 package report
 
 import (
+	"bufio"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/saintedlama/goship/internal/coverage"
-	"github.com/saintedlama/goship/internal/format"
 	"github.com/saintedlama/goship/internal/tester"
-	"github.com/saintedlama/goship/internal/vet"
 )
 
-// WriteStepSummary appends a Markdown test report to $GITHUB_STEP_SUMMARY.
-// When the env var is not set (local development), it writes to stdout.
-func WriteStepSummary(
-	testResults *tester.Results,
-	coverageResults *coverage.Results,
-	vetResults *vet.Results,
-	fmtResults *format.Results,
-) error {
-	sb := strings.Builder{}
+// Data holds the results collected from test and coverage runs.
+type Data struct {
+	Tests    *tester.Results
+	Coverage *coverage.Results
+	Streamed bool     // true when a live TestFormatter already printed test progress
+	Exported []string // paths of exported report files written in this run
 
-	summary := buildSummaryMarkdown(testResults, coverageResults, vetResults, fmtResults)
-	sb.WriteString(summary)
-	sb.WriteString("\n")
-	sb.WriteString(buildTestMarkdown(testResults))
-	sb.WriteString("\n")
-	sb.WriteString(buildCoverageMarkdown(coverageResults))
-	sb.WriteString("\n")
-	sb.WriteString(buildVetMarkdown(vetResults))
-	sb.WriteString("\n")
-	sb.WriteString(buildFmtMarkdown(fmtResults))
+	Slowest     int     // number of slowest tests to list; 0 disables the section
+	MinCoverage float64 // minimum total statement coverage percentage; 0 disables the gate
+}
 
-	summaryFile := os.Getenv("GITHUB_STEP_SUMMARY")
-	if summaryFile == "" {
-		fmt.Print(sb.String())
-		return nil
+// Capabilities describes what output features the current environment supports.
+type Capabilities struct {
+	StepSummary bool // environment provides a Markdown step summary target
+	Annotations bool // environment supports inline workflow error annotations
+	Color       bool // output stream supports ANSI color codes
+}
+
+// Env captures environment inputs used for capability detection and output routing.
+// Fields are injected so detection can be tested without mutating process state.
+type Env struct {
+	Getenv     func(string) string
+	IsTTY      bool
+	NoColor    bool
+	ModulePath string
+	Out        io.Writer
+	Err        io.Writer
+}
+
+// DefaultEnv returns an Env wired to the current OS process.
+func DefaultEnv() Env {
+	return Env{
+		Getenv:     os.Getenv,
+		IsTTY:      isTerminal(os.Stdout),
+		ModulePath: ReadModulePath("."),
+		Out:        os.Stdout,
+		Err:        os.Stderr,
 	}
+}
 
-	f, err := os.OpenFile(summaryFile, os.O_APPEND|os.O_WRONLY, 0o600)
+// ReadModulePath searches dir and its parent directories for go.mod and
+// returns its declared module path, or "" if none is found.
+func ReadModulePath(dir string) string {
+	abs, err := filepath.Abs(dir)
 	if err != nil {
-		return fmt.Errorf("open GITHUB_STEP_SUMMARY: %w", err)
+		return ""
 	}
-	defer f.Close()
-
-	_, err = fmt.Fprint(f, sb.String())
-	return err
-}
-
-// buildSummaryMarkdown creates a concise summary block for all steps.
-func buildSummaryMarkdown(
-	testResults *tester.Results,
-	coverageResults *coverage.Results,
-	vetResults *vet.Results,
-	fmtResults *format.Results,
-) string {
-	var sb strings.Builder
-	sb.WriteString("# Summary\n\n")
-
-	// Tests
-	total := testResults.Passed() + testResults.Failed() + testResults.Skipped()
-	icon := "✅"
-	if testResults.Failed() > 0 || testResults.BuildError != "" {
-		icon = "❌"
-	}
-	sb.WriteString(fmt.Sprintf("%s Tests (%d/%d)\n", icon, testResults.Passed(), total))
-
-	// Coverage
-	covIcon := "✅"
-	covPct := 0.0
-	if coverageResults != nil {
-		covPct = coverageResults.Total
-	}
-	sb.WriteString(fmt.Sprintf("%s Coverage (%.0f%%)\n", covIcon, covPct))
-
-	// Vet
-	vetIcon := "✅"
-	if vetResults != nil && (len(vetResults.Findings) > 0 || vetResults.BuildError != "") {
-		vetIcon = "❌"
-	}
-	sb.WriteString(fmt.Sprintf("%s Vet\n", vetIcon))
-
-	// Format
-	fmtIcon := "✅"
-	if fmtResults != nil && fmtResults.HasIssues() {
-		fmtIcon = "❌"
-	}
-	sb.WriteString(fmt.Sprintf("%s Format\n", fmtIcon))
-
-	return sb.String()
-}
-
-// buildTestMarkdown renders results as a Markdown string suitable for GitHub Step Summary.
-// Exported so it can be used in tests.
-func buildTestMarkdown(results *tester.Results) string {
-	var b strings.Builder
-
-	pkgNames := make([]string, len(results.Packages))
-	for i, p := range results.Packages {
-		pkgNames[i] = p.Name
-	}
-	root, prefix := commonRoot(pkgNames)
-
-	passed := results.Passed()
-	failed := results.Failed()
-	skipped := results.Skipped()
-	total := passed + failed + skipped
-
-	fmt.Fprintln(&b, "## 🔭 Tests")
-	fmt.Fprintln(&b)
-	if results.BuildError != "" {
-		fmt.Fprintln(&b, "build failed")
-	} else if failed > 0 {
-		fmt.Fprintf(&b, "%d total, %d failed, %d passed", total, failed, passed)
-		if skipped > 0 {
-			fmt.Fprintf(&b, ", %d skipped", skipped)
-		}
-		fmt.Fprintln(&b)
-	} else {
-		fmt.Fprintf(&b, "%d total, %d passed", total, passed)
-		if skipped > 0 {
-			fmt.Fprintf(&b, ", %d skipped", skipped)
-		}
-		fmt.Fprintln(&b)
-	}
-	if root != "" {
-		fmt.Fprintf(&b, "_%s_\n", root)
-	}
-	fmt.Fprintln(&b)
-
-	// Per-package table.
-	fmt.Fprintln(&b, "| | Package | Tests | Duration |")
-	fmt.Fprintln(&b, "|---|---------|-------|----------|")
-	for _, pkg := range results.Packages {
-		passed, failed, skipped := packageCounts(pkg)
-		counts := formatCounts(passed, failed, skipped)
-		short := stripPrefix(pkg.Name, prefix)
-		fmt.Fprintf(&b, "| %s | `%s` | %s | %.3fs |\n", actionIcon(pkg.Action), short, counts, pkg.Elapsed)
-	}
-
-	// Details for failed test cases.
-	var failedCases []failedCase
-	for _, pkg := range results.Packages {
-		for _, tc := range pkg.Cases {
-			if tc.Action == "fail" {
-				failedCases = append(failedCases, failedCase{pkg: pkg, tc: tc})
-			}
-		}
-	}
-
-	if len(failedCases) > 0 {
-		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, "### 🌊 Failed Tests")
-		for _, fc := range failedCases {
-			fmt.Fprintln(&b)
-			fmt.Fprintf(&b, "#### `%s` (%.3fs)\n", fc.tc.Name, fc.tc.Elapsed)
-			fmt.Fprintf(&b, "_Package: `%s`_\n", fc.pkg.Name)
-			if len(fc.tc.Output) > 0 {
-				fmt.Fprintln(&b)
-				fmt.Fprintln(&b, "```")
-				for _, line := range fc.tc.Output {
-					fmt.Fprint(&b, line)
+	for {
+		f, err := os.Open(filepath.Join(abs, "go.mod"))
+		if err == nil {
+			scanner := bufio.NewScanner(f)
+			for scanner.Scan() {
+				line := strings.TrimSpace(scanner.Text())
+				if strings.HasPrefix(line, "module ") {
+					mod := strings.TrimSpace(strings.TrimPrefix(line, "module "))
+					if idx := strings.Index(mod, "//"); idx >= 0 {
+						mod = strings.TrimSpace(mod[:idx])
+					}
+					f.Close()
+					return mod
 				}
-				fmt.Fprintln(&b, "```")
+			}
+			f.Close()
+			return ""
+		}
+		parent := filepath.Dir(abs)
+		if parent == abs {
+			return ""
+		}
+		abs = parent
+	}
+}
+
+func isTerminal(f *os.File) bool {
+	if f == nil {
+		return false
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return (fi.Mode() & os.ModeCharDevice) != 0
+}
+
+func (e Env) env(key string) string {
+	if e.Getenv == nil {
+		return ""
+	}
+	return e.Getenv(key)
+}
+
+func (e Env) stdout() io.Writer {
+	if e.Out != nil {
+		return e.Out
+	}
+	return os.Stdout
+}
+
+// Reporter renders GoShip end-of-run results to stdout or CI consoles.
+type Reporter interface {
+	Name() string
+	Report(data Data) error
+}
+
+// Provider inspects the environment and, if its required capabilities are
+// present, constructs a Reporter.
+type Provider struct {
+	Name   string
+	Detect func(env Env) (Reporter, bool)
+	New    func(env Env) Reporter
+}
+
+// Registry holds ordered reporter providers so new CI or output reporters can
+// be registered without changing caller code.
+type Registry struct {
+	providers []Provider
+	fallback  Provider
+}
+
+// NewRegistry creates a Registry with a fallback provider used when no
+// capability-specific provider matches.
+func NewRegistry(fallback Provider, providers ...Provider) *Registry {
+	return &Registry{
+		providers: append([]Provider(nil), providers...),
+		fallback:  fallback,
+	}
+}
+
+// Register appends a new provider to the registry.
+func (r *Registry) Register(p Provider) {
+	r.providers = append(r.providers, p)
+}
+
+// Detect inspects env capabilities across registered providers in order and
+// returns the first matching Reporter, or the fallback reporter otherwise.
+func (r *Registry) Detect(env Env) Reporter {
+	for _, p := range r.providers {
+		if p.Detect != nil {
+			if rep, ok := p.Detect(env); ok {
+				return rep
 			}
 		}
 	}
-
-	if results.BuildError != "" {
-		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, "### 🌊 Build Output")
-		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, "```")
-		fmt.Fprintln(&b, results.BuildError)
-		fmt.Fprintln(&b, "```")
-	}
-
-	return b.String()
+	return r.fallback.New(env)
 }
 
-type failedCase struct {
-	pkg *tester.PackageResult
-	tc  *tester.TestCase
+// Select returns a Reporter by name ("auto" runs capability-based detection).
+func (r *Registry) Select(name string, env Env) (Reporter, error) {
+	norm := strings.ToLower(strings.TrimSpace(name))
+	if norm == "" || norm == "auto" {
+		return r.Detect(env), nil
+	}
+	if strings.EqualFold(r.fallback.Name, norm) {
+		return r.fallback.New(env), nil
+	}
+	for _, p := range r.providers {
+		if strings.EqualFold(p.Name, norm) && p.New != nil {
+			return p.New(env), nil
+		}
+	}
+
+	names := make([]string, 0, len(r.providers)+1)
+	names = append(names, r.fallback.Name)
+	for _, p := range r.providers {
+		names = append(names, p.Name)
+	}
+	sort.Strings(names)
+	return nil, fmt.Errorf("unknown reporter %q (available: auto, %s)", name, strings.Join(names, ", "))
+}
+
+// DefaultRegistry returns a Registry preconfigured with built-in reporters.
+// Additional CI providers can be registered onto it without modifying callers.
+func DefaultRegistry() *Registry {
+	return NewRegistry(
+		terminalProvider(),
+		githubProvider(),
+		gitlabProvider(),
+	)
+}
+
+// Detect selects a Reporter using DefaultRegistry based on environment capabilities.
+func Detect(env Env) Reporter {
+	return DefaultRegistry().Detect(env)
+}
+
+// Select chooses a named Reporter (or "auto" for capability detection) from DefaultRegistry.
+func Select(name string, env Env) (Reporter, error) {
+	return DefaultRegistry().Select(name, env)
 }
 
 func packageCounts(pkg *tester.PackageResult) (passed, failed, skipped int) {
@@ -215,152 +234,38 @@ func formatCounts(passed, failed, skipped int) string {
 	return strings.Join(parts, ", ")
 }
 
-func actionIcon(action string) string {
+func formatAlignedPackageCounts(passed, failed, skipped int) string {
+	if failed == 0 && skipped == 0 {
+		if passed == 0 {
+			return strings.Repeat(" ", 9) + "—"
+		}
+		return fmt.Sprintf("%3d passed", passed)
+	}
+	s := formatCounts(passed, failed, skipped)
+	if len(s) < 10 {
+		return strings.Repeat(" ", 10-len(s)) + s
+	}
+	return s
+}
+
+func formatTestPackageLine(color bool, action string, elapsed float64, passed, failed, skipped int, short string) string {
+	icon := styledActionIcon(color, action)
+	dur := styleText(color, "2", fmt.Sprintf("%6.3fs", elapsed))
+	counts := formatAlignedPackageCounts(passed, failed, skipped)
+	return fmt.Sprintf("  %s  %s  %s  %s\n", icon, dur, counts, short)
+}
+
+func styledActionIcon(color bool, action string) string {
 	switch action {
 	case "pass":
-		return "⚓️"
+		return styleText(color, "32", "✓")
 	case "fail":
-		return "🌊"
+		return styleText(color, "31", "✗")
 	case "skip":
-		return "⏭️"
+		return styleText(color, "33", "-")
 	default:
-		return "❓"
+		return styleText(color, "2", "?")
 	}
-}
-
-// buildVetMarkdown renders vet results as a Markdown string.
-// Exported so it can be used in tests.
-func buildVetMarkdown(results *vet.Results) string {
-	var b strings.Builder
-
-	fmt.Fprintln(&b, "## 🧭 Vet")
-	fmt.Fprintln(&b)
-
-	// Clean pass — no issues and no build error.
-	if !results.HasIssues() && results.BuildError == "" {
-		fmt.Fprintf(&b, "⚓️ passed for %d package(s)\n", results.Packages)
-		fmt.Fprintln(&b)
-		return b.String()
-	}
-
-	// Summary paragraph.
-	switch {
-	case results.BuildError != "" && !results.HasIssues():
-		fmt.Fprintln(&b, "build failed")
-	case results.BuildError != "":
-		fmt.Fprintf(&b, "%d issue(s), build failed\n", len(results.Findings))
-	default:
-		fmt.Fprintf(&b, "%d issue(s)\n", len(results.Findings))
-	}
-	fmt.Fprintln(&b)
-
-	// Findings table.
-	if results.HasIssues() {
-		fmt.Fprintln(&b, "| Analyzer | Location | Message |")
-		fmt.Fprintln(&b, "|----------|----------|---------|")
-		for _, f := range results.Findings {
-			fmt.Fprintf(&b, "| `%s` | `%s` | %s |\n", f.Analyzer, f.Posn, f.Message)
-		}
-		if results.Truncated {
-			fmt.Fprintln(&b)
-			fmt.Fprintf(&b, "> ⚠️ Output limited to %d findings. Fix these first to see all issues.\n", vet.MaxFindings)
-		}
-	}
-
-	// Build error output.
-	if results.BuildError != "" {
-		if results.HasIssues() {
-			fmt.Fprintln(&b)
-		}
-		fmt.Fprintln(&b, "### 🌊 Build Output")
-		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, "```")
-		fmt.Fprintln(&b, results.BuildError)
-		fmt.Fprintln(&b, "```")
-	}
-
-	fmt.Fprintln(&b)
-	return b.String()
-}
-
-// WriteFmtSection appends a Markdown gofmt report to $GITHUB_STEP_SUMMARY.
-// When the env var is not set (local development), it writes to stdout.
-func WriteFmtSection(results *format.Results) error {
-	md := buildFmtMarkdown(results)
-
-	summaryFile := os.Getenv("GITHUB_STEP_SUMMARY")
-	if summaryFile == "" {
-		fmt.Print(md)
-		return nil
-	}
-
-	f, err := os.OpenFile(summaryFile, os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("open GITHUB_STEP_SUMMARY: %w", err)
-	}
-	defer f.Close()
-
-	_, err = fmt.Fprint(f, md)
-	return err
-}
-
-// buildFmtMarkdown renders gofmt results as a Markdown string.
-// Exported so it can be used in tests.
-func buildFmtMarkdown(results *format.Results) string {
-	var b strings.Builder
-
-	fmt.Fprintln(&b, "## 🏄🏾 Fmt")
-	fmt.Fprintln(&b)
-
-	if !results.HasIssues() {
-		fmt.Fprintf(&b, "⚓️ passed for %d file(s)\n", results.Total)
-		fmt.Fprintln(&b)
-		return b.String()
-	}
-
-	fmt.Fprintf(&b, "%d file(s) need formatting\n", len(results.Files))
-	fmt.Fprintln(&b)
-	fmt.Fprintln(&b, "| File |")
-	fmt.Fprintln(&b, "|------|")
-	for _, f := range results.Files {
-		fmt.Fprintf(&b, "| `%s` |\n", f)
-	}
-	if results.Truncated {
-		fmt.Fprintln(&b)
-		fmt.Fprintf(&b, "> ⚠️ Output limited to %d files. Run `gofmt -w .` to fix all at once.\n", format.MaxFindings)
-	}
-	fmt.Fprintln(&b)
-	return b.String()
-}
-
-// buildCoverageMarkdown renders coverage results as a Markdown string.
-// Exported so it can be used in tests.
-func buildCoverageMarkdown(results *coverage.Results) string {
-	var b strings.Builder
-
-	pkgNames := make([]string, len(results.Packages))
-	for i, p := range results.Packages {
-		pkgNames[i] = p.Name
-	}
-	root, prefix := commonRoot(pkgNames)
-
-	fmt.Fprintln(&b, "## \U0001f5fa Coverage")
-	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "%d package(s), %.1f%% coverage\n", len(results.Packages), results.Total)
-	if root != "" {
-		fmt.Fprintf(&b, "_%s_\n", root)
-	}
-	fmt.Fprintln(&b)
-
-	fmt.Fprintln(&b, "| | Package | Coverage |")
-	fmt.Fprintln(&b, "|---|---------|----------|")
-	for _, pkg := range results.Packages {
-		short := stripPrefix(pkg.Name, prefix)
-		fmt.Fprintf(&b, "| %s | `%s` | %.1f%% |\n", coverageIcon(pkg.Percent), short, pkg.Percent)
-	}
-	fmt.Fprintln(&b)
-
-	return b.String()
 }
 
 // commonRoot finds the longest common slash-delimited prefix shared by all
@@ -389,27 +294,17 @@ func commonRoot(names []string) (label, prefix string) {
 
 // stripPrefix removes a known prefix from a package name. If the name equals
 // the prefix root exactly (trailing slash stripped), it returns "." so the
-// root package itself is still legible in the table.
+// root package itself is still legible in tables.
 func stripPrefix(name, prefix string) string {
 	if prefix == "" {
 		return name
+	}
+	if name == strings.TrimSuffix(prefix, "/") {
+		return "."
 	}
 	trimmed := strings.TrimPrefix(name, prefix)
 	if trimmed == "" || trimmed == name {
 		return name
 	}
 	return trimmed
-}
-
-// coverageIcon returns a nautical emoji based on the coverage percentage.
-// ≥80% ⚓️  ≥60% ⛵️  <60% 🛟
-func coverageIcon(pct float64) string {
-	switch {
-	case pct >= 80:
-		return "⚓️"
-	case pct >= 60:
-		return "⛵️"
-	default:
-		return "🛟"
-	}
 }

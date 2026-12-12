@@ -1,57 +1,77 @@
 # GoShip
 
-Bring fun into Go development with GoShip and GitHub Actions!
+Run Go tests and statement coverage with live console output, CI summaries, quality gates, and test and statement coverage report exports. GoShip is a Go CLI and a composite GitHub Action built on top of it.
 
-🔭 test
-🗺️ coverage
-🧭 vet
-🏄🏾 fmt
+GoShip is deliberately scoped to **test execution and statement coverage**. Linting (`go vet`) and formatting (`gofmt`) checks are not part of the tool.
 
-GoShip runs your Go tests, generates coverage reports, vets your code, and checks your formatting and adds results to the GitHub Steps summary. It's like having a friendly shipmate who keeps your code in shipshape condition while you focus on writing great Go code.
+## What It Does
+
+- Runs `go test -json` (default package pattern `./...`), streams live output, and ends with a Tests section and a Statement Coverage section (header, details, summary).
+- Statement coverage gate (`--min-coverage`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
+- End-of-run reporters chosen from environment capabilities: `terminal` (fallback), `github` (step summary, annotations), `gitlab` (collapsible log sections and a `Total statement coverage: N%` line).
+- File exporters: `junit`, `opentest`, `ctrf`, `tap`, `cobertura`, `lcov`, `coverprofile`, `jacoco`, `clover`. Default: `junit,cobertura,lcov` into `reports/`.
+- Output style: no emojis in terminal and GitLab output; GitHub summaries and live groups use emoji for status clarity. Aligned columns, summaries always print `total, passed, failed, skipped`.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `main.go` | Kong CLI definition, flag validation, wiring |
+| `action.yml` | Composite GitHub Action (downloads a checksummed release binary on tagged refs, otherwise builds from source with the runner's Go) |
+| `internal/action` | `Run` orchestration, statement coverage gate, reruns, `$GITHUB_OUTPUT` writer |
+| `internal/tester` | `go test -json` runner/parser, slowest tests, flaky rerun logic |
+| `internal/coverage` | Statement coverage profile parsing and per-package aggregation |
+| `internal/report` | Live formatters and end-of-run reporters (terminal, github, gitlab) selected through a registry |
+| `internal/export` | File exporters |
+| `.github/workflows` | `ci.yml` (dogfoods the action with `uses: ./`), `release.yml` (release-please, cross-platform binaries, checksums, floating major tag) |
 
 ## Usage
 
 ```yaml
-name: CI
+name: ci
 
 on:
   push:
-    branches:
-      - master
+    branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  build-and-lint:
+  ci:
     runs-on: ubuntu-latest
-    permissions:
-      checks: write
-      contents: read
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Download dependencies
-        run: go mod download
-
-      - name: Build
-        run: go build ./...
-
       - name: GoShip
-        uses: saintedlama/goship@v1
+        id: goship
+        uses: saintedlama/goship@v2
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          test: true      # Default: true
-          coverage: true  # Default: true
-          vet: true       # Default: true
-          fmt: true       # Default: true
+          packages: ./...    # Default: ./...
+          coverage: true     # Default: true
+          min-coverage: 70   # Default: 0 (disabled)
+          rerun-fails: 1     # Default: 0 (disabled)
+          slowest: 5         # Default: 5
+          test-args: |       # One go test argument per line
+            -race
 ```
+
+Pass `go test` flags on the CLI with the `--gotest-` prefix (for example `--gotest-race`, `--gotest-run=TestFoo`) and package patterns with `--packages`. In the action, use `test-args` (one argument per line) and `packages`.
+
+See [README.md](README.md) for all inputs, outputs, and CLI flags.
+
+## Development Conventions
+
+- Run `make test` (runs goship itself with `--min-coverage 75 --rerun-fails 1`, enforcing statement coverage), `go vet ./...`, and `gofmt -l .` before finishing a change.
+- Keep documentation in sync: when a flag, action input/output, reporter, or exporter changes, update `main.go` help text, `action.yml`, `README.md`, and this file together.
+- Use Conventional Commits; release-please derives versions and the changelog from them. Mark breaking changes with `!` (for example `feat!:`).
+- Files use LF line endings.
 
 ## References
 
