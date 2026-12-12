@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/coverage"
 	"github.com/saintedlama/goship/v2/internal/tester"
 )
@@ -115,6 +116,45 @@ func TestTerminal_CoverageGate(t *testing.T) {
 	off := renderTerminal(t, Data{Coverage: covResults(10)})
 	if strings.Contains(off, "minimum") {
 		t.Errorf("gate must be hidden when disabled:\n%s", off)
+	}
+}
+
+func TestTerminal_Checks(t *testing.T) {
+	out := renderTerminal(t, Data{Checks: []check.Result{
+		{Name: "gofmt", Passed: true},
+		{Name: "vet", Output: "bad.go:1: Printf diagnostic"},
+	}})
+	for _, want := range []string{"Checks", "✓ gofmt", "✗ vet", "bad.go:1: Printf diagnostic", "Checks failed"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestGitHubMarkdown_Checks(t *testing.T) {
+	md := buildGitHubMarkdown(Data{Checks: []check.Result{
+		{Name: "gofmt", Passed: true},
+		{Name: "vet", Output: "bad.go:1: Printf diagnostic"},
+	}})
+	for _, want := range []string{
+		"🧹 **Checks:** FAIL — gofmt, vet",
+		"## 🧹 Checks",
+		"| `gofmt` | ✅ |",
+		"| `vet` | ❌ |",
+		"### ❌ vet",
+		"bad.go:1: Printf diagnostic",
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("markdown missing %q:\n%s", want, md)
+		}
+	}
+}
+
+func TestGitHubAnnotations_Checks(t *testing.T) {
+	var buf bytes.Buffer
+	writeGitHubAnnotations(&buf, Data{Checks: []check.Result{{Name: "vet", Output: "bad"}}})
+	if !strings.Contains(buf.String(), "::error title=❌ vet check failed::bad") {
+		t.Errorf("missing check annotation: %q", buf.String())
 	}
 }
 

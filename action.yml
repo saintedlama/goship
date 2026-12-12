@@ -1,6 +1,6 @@
 name: 'GoShip'
 author: 'saintedlama'
-description: 'Run Go tests and statement coverage with live console output, GitHub step summaries, and test and statement coverage report exports.'
+description: 'Run Go tests, statement coverage, and CI checks with live console output, GitHub step summaries, and test and statement coverage report exports.'
 branding:
   icon: 'anchor'
   color: 'blue'
@@ -34,6 +34,10 @@ inputs:
     description: 'Number of slowest tests to list in the summary (0 disables)'
     required: false
     default: '5'
+  checks:
+    description: 'Repository checks (gofmt, vet, tidy; comma-separated; use none to disable)'
+    required: false
+    default: 'gofmt,vet,tidy'
   export:
     description: 'File exporters (junit, opentest, ctrf, tap, cobertura, lcov, coverprofile, jacoco, clover, all, none)'
     required: false
@@ -53,7 +57,7 @@ inputs:
 
 outputs:
   passed:
-    description: 'Whether tests and the statement coverage gate passed (true or false)'
+    description: 'Whether tests, repository checks, and the statement coverage gate passed (true or false)'
     value: ${{ steps.run.outputs.passed }}
   coverage:
     description: 'Total statement coverage percentage with one decimal (empty when statement coverage is disabled)'
@@ -109,6 +113,7 @@ runs:
         GOSHIP_MIN_COVERAGE: ${{ inputs.min-coverage }}
         GOSHIP_RERUN_FAILS: ${{ inputs.rerun-fails }}
         GOSHIP_SLOWEST: ${{ inputs.slowest }}
+        GOSHIP_CHECKS: ${{ inputs.checks }}
         GOSHIP_EXPORTS: ${{ inputs.export }}
         GOSHIP_EXPORT_DIR: ${{ inputs.export-dir }}
         INPUT_PACKAGES: ${{ inputs.packages }}

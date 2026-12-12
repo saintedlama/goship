@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Run Go tests and statement coverage, quality gates, and get the results where your team looks for them.</strong><br />
-  One binary. Live test output, CI summaries, a statement coverage gate, flaky-test reruns, and nine report formats.<br />
+  One binary. Live test output, CI summaries, a statement coverage gate, repository checks, flaky-test reruns, and nine report formats.<br />
   Works as a CLI and as a GitHub Action, with GitLab CI support built in.
 </p>
 
@@ -27,6 +27,11 @@
 
 ```text
 $ goship --min-coverage 75
+Checks
+  ✓ gofmt
+  ✓ vet
+  ✓ tidy
+
 Tests
   ✓   0.001s    9 passed  internal/coverage
   ✓   0.001s   12 passed  internal/export
@@ -103,7 +108,7 @@ jobs:
         uses: saintedlama/goship@v2
 ```
 
-**2. Push and open the run** (about 1 minute). The job log shows live per-package results, and the run's **Summary** page shows the Tests and Statement Coverage tables with status emoji and per-package coverage bars. Failed tests appear as error annotations with their output.
+**2. Push and open the run** (about 1 minute). The job log shows live per-package results, and the run's **Summary** page shows the Checks, Tests, and Statement Coverage tables with status emoji and per-package coverage bars. Failed tests appear as error annotations with their output.
 
 **3. Add a quality gate** (about 1 minute). Fail the build below 70% statement coverage and retry failed tests once to catch flaky ones:
 
@@ -159,7 +164,7 @@ cd your-go-project
 goship
 ```
 
-If you pinned GoShip with `go get -tool`, run `go tool goship` instead. GoShip runs `go test ./...` with statement coverage, prints live per-package results, then a Tests and a Statement Coverage section, each as a header, details, and a summary.
+If you pinned GoShip with `go get -tool`, run `go tool goship` instead. GoShip runs `go test ./...` with statement coverage, prints live per-package results, then Checks, Tests, and Statement Coverage sections. Repository checks (`gofmt`, `go vet`, `go mod tidy -diff`) run by default; disable them with `--no-checks` or `--checks none`.
 
 **3. Check the exit code** (about 30 seconds). GoShip exits `0` when everything passed and `1` on test failures, a missed statement coverage gate, a build error, or a runtime error. That makes it a drop-in for scripts and Git hooks:
 
@@ -174,6 +179,9 @@ goship --min-coverage 80              # fail below 80% total statement coverage
 goship --rerun-fails 2                # retry failed tests twice, report flaky ones
 goship --slowest 10                   # list the 10 slowest tests
 goship -f testname                    # live output per test instead of per package
+goship --checks gofmt,vet,tidy        # the default repository checks
+goship --checks gofmt                 # run only the formatting check
+goship --no-checks                    # disable repository checks
 goship --gotest-race                  # pass -race to go test
 goship --gotest-run=TestParse         # pass -run=TestParse to go test
 goship --packages ./internal/...      # test only a package tree
@@ -198,6 +206,7 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 
 - **Live output:** per-package, per-test, or dots formats while tests run. GitHub runs use collapsible groups.
 - **Tests section:** per-package pass counts and durations, failed test output, and an always-visible `total, passed, failed, skipped` summary.
+- **Repository checks:** `gofmt`, `go vet`, and `go mod tidy -diff` run by default; use `--checks` for a subset or `--no-checks` to disable.
 - **Statement Coverage section:** per-package bars sorted by name, plus the total.
 - **Statement coverage gate:** `--min-coverage` fails the run below a threshold.
 - **Flaky detection:** `--rerun-fails` retries failed tests and reports the ones that recover.
@@ -209,6 +218,27 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 ---
 
 ## 🚦 Quality Gates
+
+### Repository Checks
+
+GoShip runs these by default:
+
+```bash
+gofmt -l .              # formatting
+go vet ./...            # static analysis
+go mod tidy -diff       # module tidiness, without modifying go.mod/go.sum
+```
+
+- `--checks gofmt,vet,tidy` chooses the checks.
+- `--checks gofmt` runs only formatting.
+- `--checks none` or `--no-checks` disables all checks.
+- Any failed check fails the run and appears in the Checks section, GitHub summary, annotations, and GitLab log section.
+
+```yaml
+- uses: saintedlama/goship@v2
+  with:
+    checks: gofmt,vet,tidy
+```
 
 ### Minimum Statement Coverage
 
@@ -386,6 +416,8 @@ GoShip flags have matching environment variables, except `--verbose`, `--help`, 
 | `--min-coverage` | `GOSHIP_MIN_COVERAGE` | `0` | Fail below this total statement coverage percentage (`0` disables) |
 | `--rerun-fails` | `GOSHIP_RERUN_FAILS` | `0` | Re-run failed tests up to N times (`0` disables) |
 | `--slowest` | `GOSHIP_SLOWEST` | `5` | Number of slowest tests to list (`0` disables) |
+| `--checks` | `GOSHIP_CHECKS` | `gofmt,vet,tidy` | Repository checks: `gofmt`, `vet`, `tidy`, `none` |
+| `--no-checks` | | off | Disable repository checks |
 | `--no-color` | `NO_COLOR` | off | Disable ANSI colors |
 | `-v`, `--verbose` | | off | Verbose diagnostic logging to stderr |
 | `--packages` | `GOSHIP_PACKAGES` | `./...` | Package patterns to test (comma-separated) |
@@ -393,7 +425,7 @@ GoShip flags have matching environment variables, except `--verbose`, `--help`, 
 | `--gotest-arg=ARG` | | | Pass `ARG` to `go test` unchanged |
 | `-- <args>` | | | Legacy raw pass-through for the complete argument list |
 
-Exit codes: `0` success, `1` test failures, build errors, a missed statement coverage gate, or a runtime error.
+Exit codes: `0` success, `1` test failures, failed checks, build errors, a missed statement coverage gate, or a runtime error.
 
 </details>
 
@@ -408,6 +440,7 @@ Exit codes: `0` success, `1` test failures, build errors, a missed statement cov
 | `min-coverage` | `0` | Fail when total statement coverage is below this percentage (`0` disables) |
 | `rerun-fails` | `0` | Re-run failed tests up to N times; tests that then pass are reported as flaky (`0` disables) |
 | `slowest` | `5` | Number of slowest tests to list in the summary (`0` disables) |
+| `checks` | `gofmt,vet,tidy` | Repository checks (`gofmt`, `vet`, `tidy`; comma-separated; `none` disables) |
 | `format` | `auto` | Live output format (`auto`, `pkgname`, `testname`, `dots`, `github`, `quiet`) |
 | `reporter` | `auto` | End-of-run reporter (`auto`, `terminal`, `github`, `gitlab`) |
 | `export` | `junit,cobertura,lcov` | File exporters (see [Exported Reports](#-exported-reports)) |
@@ -423,7 +456,7 @@ Exit codes: `0` success, `1` test failures, build errors, a missed statement cov
 
 | Output | Description |
 |---|---|
-| `passed` | Whether tests and the statement coverage gate passed (`true` or `false`) |
+| `passed` | Whether tests, repository checks, and the statement coverage gate passed (`true` or `false`) |
 | `coverage` | Total statement coverage percentage with one decimal (empty when statement coverage is disabled) |
 | `flaky` | Number of tests that failed initially but passed on rerun |
 | `export-dir` | Workspace-relative directory containing exported report files |

@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 
+	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
@@ -23,6 +24,15 @@ func gateText(d Data) string {
 		return fmt.Sprintf("minimum %.1f%% statements: passed", d.MinCoverage)
 	}
 	return fmt.Sprintf("minimum %.1f%% statements: failed (%.1f%% measured)", d.MinCoverage, d.Coverage.Total)
+}
+
+func checksFailed(checks []check.Result) bool {
+	for _, result := range checks {
+		if !result.Passed {
+			return true
+		}
+	}
+	return false
 }
 
 // slowParts returns a slow test name and its package relative to prefix.

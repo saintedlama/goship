@@ -57,6 +57,17 @@ func (g *GitLabReporter) render(data Data) string {
 
 	var b strings.Builder
 
+	if len(data.Checks) > 0 {
+		var body strings.Builder
+		term.renderChecks(&body, data.Checks)
+		failed := checksFailed(data.Checks)
+		title := "Checks: passed"
+		if failed {
+			title = "Checks: failed"
+		}
+		writeSection(&b, now(), "goship_checks", title, !failed, body.String())
+	}
+
 	if data.Tests != nil {
 		var body strings.Builder
 		term.renderTests(&body, data.Tests, data.Streamed, data.Slowest)

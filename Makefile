@@ -9,7 +9,7 @@ build: ## Build the goship binary
 run: build ## Build and run goship locally
 	./$(BIN) -C $(or $(WORKING_DIRECTORY),.)
 
-test: ## Run unit tests using goship (enforces statement coverage MIN_COVERAGE)
+test: ## Run goship tests with checks and statement coverage MIN_COVERAGE
 	go run . --min-coverage $(MIN_COVERAGE) --rerun-fails 1
 
 clean: ## Remove build artifacts

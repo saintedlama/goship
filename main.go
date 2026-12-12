@@ -11,6 +11,7 @@ import (
 	"github.com/alecthomas/kong"
 
 	"github.com/saintedlama/goship/v2/internal/action"
+	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/export"
 	"github.com/saintedlama/goship/v2/internal/report"
 )
@@ -33,6 +34,8 @@ type CLI struct {
 	MinCoverage float64          `name:"min-coverage" default:"0" env:"GOSHIP_MIN_COVERAGE" help:"Fail when total statement coverage is below this percentage (0 disables)."`
 	RerunFails  int              `name:"rerun-fails" default:"0" env:"GOSHIP_RERUN_FAILS" help:"Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables)."`
 	Slowest     int              `default:"5" env:"GOSHIP_SLOWEST" help:"Number of slowest tests to list in the summary (0 disables)."`
+	Checks      []string         `name:"checks" default:"gofmt,vet,tidy" env:"GOSHIP_CHECKS" help:"Repository checks (gofmt, vet, tidy; use none to disable)."`
+	NoChecks    bool             `name:"no-checks" help:"Disable repository checks."`
 	NoColor     bool             `env:"NO_COLOR" help:"Disable ANSI color output."`
 	Verbose     bool             `short:"v" default:"false" help:"Enable verbose diagnostic logging."`
 	Version     kong.VersionFlag `help:"Print version information."`
@@ -66,6 +69,14 @@ func (c *CLI) Run() error {
 		return errors.New("--rerun-fails and --slowest must not be negative")
 	}
 
+	checks, err := check.Normalize(c.Checks)
+	if err != nil {
+		return err
+	}
+	if c.NoChecks {
+		checks = nil
+	}
+
 	modPath := report.ReadModulePath(c.Dir)
 
 	env := report.DefaultEnv()
@@ -93,6 +104,7 @@ func (c *CLI) Run() error {
 		TestArgs:         c.TestArgs,
 		Packages:         normalizePackages(c.Packages),
 		RawArgs:          c.RawArgs,
+		Checks:           checks,
 		ModulePath:       modPath,
 		Formatter:        fmtr,
 		Reporter:         rep,
@@ -124,7 +136,7 @@ func main() {
 	var cli CLI
 	parser, err := kong.New(&cli,
 		kong.Name("goship"),
-		kong.Description("Run Go tests and statement coverage with shipshape terminal, CI, and file reporting. Pass go test flags with --gotest-FLAG (for example --gotest-race) and package patterns with --packages."),
+		kong.Description("Run Go tests, statement coverage, and repository checks with shipshape terminal, CI, and file reporting. Pass go test flags with --gotest-FLAG (for example --gotest-race) and package patterns with --packages."),
 		kong.UsageOnError(),
 		kong.Vars{
 			"version": fmt.Sprintf("goship %s (commit: %s, built: %s)", version, commit, date),

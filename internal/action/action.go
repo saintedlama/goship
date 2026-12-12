@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/coverage"
 	"github.com/saintedlama/goship/v2/internal/export"
 	"github.com/saintedlama/goship/v2/internal/report"
@@ -35,14 +36,23 @@ type Result struct {
 	CoveragePct   float64 // total statement coverage percentage; valid when HasCoverage
 	HasCoverage   bool
 	Flaky         int // tests that failed initially but passed on rerun
+	Checks        []check.Result
 	ExportDir     string
 	Exported      []string
 	ExportedFiles []ExportedFile
 }
 
-// Passed reports whether tests passed.
+// Passed reports whether tests, coverage, and checks passed.
 func (r Result) Passed() bool {
-	return r.Test != StatusFailed && r.Coverage != StatusFailed
+	if r.Test == StatusFailed || r.Coverage == StatusFailed {
+		return false
+	}
+	for _, result := range r.Checks {
+		if !result.Passed {
+			return false
+		}
+	}
+	return true
 }
 
 // Config holds configuration for running GoShip test and coverage checks.
@@ -52,6 +62,7 @@ type Config struct {
 	TestArgs         []string // raw go test flags
 	Packages         []string // package patterns to test; empty defaults to ./...
 	RawArgs          bool     // TestArgs is the complete go test argument list
+	Checks           []string // repository checks to run: gofmt, vet, tidy
 	MinCoverage      float64  // minimum total statement coverage percentage; 0 disables the gate
 	RerunFails       int      // rerun failed tests up to N times; 0 disables
 	Slowest          int      // number of slowest tests to list; 0 disables
@@ -76,6 +87,10 @@ func Run(cfg Config) (Result, error) {
 			slog.Error("failed to change directory", "err", err)
 			return res, fmt.Errorf("change working directory to %q: %w", cfg.WorkingDirectory, err)
 		}
+	}
+
+	if len(cfg.Checks) > 0 {
+		res.Checks = check.Run(".", cfg.Checks, cfg.Packages)
 	}
 
 	testResults, coverageResults, err := runTests(cfg)
@@ -143,6 +158,7 @@ func Run(cfg Config) (Result, error) {
 	if err := rep.Report(report.Data{
 		Tests:    testResults,
 		Coverage: coverageResults,
+		Checks:   res.Checks,
 		Streamed: streamed,
 		Exported: res.Exported,
 
