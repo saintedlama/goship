@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/saintedlama/goship/compare/v2.0.1...v2.1.0) (2026-12-12)
+
+
+### Features
+
+* add checks to include vet, mod tidy and fmt into checks ([#12](https://github.com/saintedlama/goship/issues/12)) ([e567b29](https://github.com/saintedlama/goship/commit/e567b29787d9f3ba88b23f016ded9af3c3040fa5))
+
 ## [2.0.1](https://github.com/saintedlama/goship/compare/v2.0.0...v2.0.1) (2026-12-12)
 
 
