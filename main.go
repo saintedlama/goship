@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/alecthomas/kong"
 
@@ -35,7 +36,10 @@ type CLI struct {
 	NoColor     bool             `env:"NO_COLOR" help:"Disable ANSI color output."`
 	Verbose     bool             `short:"v" default:"false" help:"Enable verbose diagnostic logging."`
 	Version     kong.VersionFlag `help:"Print version information."`
-	Args        []string         `arg:"" optional:"" help:"Extra arguments passed through to go test (use after --)."`
+	Packages    []string         `name:"packages" env:"GOSHIP_PACKAGES" help:"Package patterns to test (default ./...)."`
+
+	TestArgs []string `kong:"-"`
+	RawArgs  bool     `kong:"-"`
 }
 
 func (c *CLI) Run() error {
@@ -86,7 +90,9 @@ func (c *CLI) Run() error {
 	res, err := action.Run(action.Config{
 		WorkingDirectory: c.Dir,
 		Coverage:         c.Coverage,
-		TestArgs:         c.Args,
+		TestArgs:         c.TestArgs,
+		Packages:         normalizePackages(c.Packages),
+		RawArgs:          c.RawArgs,
 		ModulePath:       modPath,
 		Formatter:        fmtr,
 		Reporter:         rep,
@@ -109,19 +115,107 @@ func (c *CLI) Run() error {
 }
 
 func main() {
+	goshipArgs, testArgs, raw, err := splitArgs(os.Args[1:])
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goship: %v\n", err)
+		os.Exit(1)
+	}
+
 	var cli CLI
-	ctx := kong.Parse(&cli,
+	parser, err := kong.New(&cli,
 		kong.Name("goship"),
-		kong.Description("Run Go tests and coverage with shipshape terminal, CI, and file reporting."),
+		kong.Description("Run Go tests and statement coverage with shipshape terminal, CI, and file reporting. Pass go test flags with --gotest-FLAG (for example --gotest-race) and package patterns with --packages."),
 		kong.UsageOnError(),
 		kong.Vars{
 			"version": fmt.Sprintf("goship %s (commit: %s, built: %s)", version, commit, date),
 		},
 	)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "goship: %v\n", err)
+		os.Exit(1)
+	}
+	ctx, err := parser.Parse(goshipArgs)
+	parser.FatalIfErrorf(err)
+
+	cli.TestArgs = testArgs
+	cli.RawArgs = raw
+	if raw && len(cli.Packages) > 0 {
+		fmt.Fprintln(os.Stderr, "goship: --packages cannot be combined with --")
+		os.Exit(1)
+	}
+
 	if err := ctx.Run(); err != nil {
 		if !errors.Is(err, errTestsFailed) {
 			fmt.Fprintf(os.Stderr, "goship: %v\n", err)
 		}
 		os.Exit(1)
 	}
+}
+
+// splitArgs separates GoShip arguments from go test arguments. Arguments
+// prefixed with --gotest- are passed to go test with a single leading dash
+// (e.g. --gotest-race becomes -race, --gotest-run=TestFoo becomes
+// -run=TestFoo). --gotest-arg= passes a raw argument unchanged. A legacy
+// bare -- passes every remaining argument through unchanged.
+func splitArgs(args []string) (goshipArgs, testArgs []string, raw bool, err error) {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--":
+			rest := args[i+1:]
+			if len(rest) == 0 {
+				return goshipArgs, testArgs, false, nil
+			}
+			testArgs = append(testArgs, rest...)
+			if err := validateTestArgs(testArgs); err != nil {
+				return nil, nil, false, err
+			}
+			return goshipArgs, testArgs, true, nil
+		case strings.HasPrefix(arg, "--gotest-arg="):
+			testArgs = append(testArgs, strings.TrimPrefix(arg, "--gotest-arg="))
+		case strings.HasPrefix(arg, "--gotest-"):
+			name := strings.TrimPrefix(arg, "--gotest-")
+			if name == "" {
+				return nil, nil, false, errors.New("--gotest- requires a flag name")
+			}
+			testArgs = append(testArgs, "-"+name)
+		default:
+			goshipArgs = append(goshipArgs, arg)
+		}
+	}
+	if err := validateTestArgs(testArgs); err != nil {
+		return nil, nil, false, err
+	}
+	return goshipArgs, testArgs, false, nil
+}
+
+// validateTestArgs rejects flags that GoShip manages itself.
+func validateTestArgs(args []string) error {
+	for _, arg := range args {
+		if arg == "-args" {
+			break
+		}
+		switch {
+		case arg == "-json" || strings.HasPrefix(arg, "-json="):
+			return errors.New("-json is managed by goship")
+		case arg == "-coverprofile" || strings.HasPrefix(arg, "-coverprofile="):
+			return errors.New("-coverprofile is managed by goship; use --export coverprofile")
+		}
+	}
+	return nil
+}
+
+// normalizePackages flattens comma-separated package patterns and drops empty
+// values.
+func normalizePackages(values []string) []string {
+	var out []string
+	for _, value := range values {
+		for _, part := range strings.Split(value, ",") {
+			part = strings.TrimSpace(part)
+			if part != "" {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
 }

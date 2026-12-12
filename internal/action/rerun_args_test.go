@@ -10,6 +10,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestInsertPackagesBeforeArgs(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     []string
+		packages []string
+		want     []string
+	}{
+		{"appends packages", []string{"-race"}, []string{"./..."}, []string{"-race", "./..."}},
+		{"inserts before args", []string{"-run=TestFoo", "-args", "-test.v"}, []string{"./pkg"}, []string{"-run=TestFoo", "./pkg", "-args", "-test.v"}},
+		{"args first", []string{"-args", "-test.v"}, []string{"./pkg"}, []string{"./pkg", "-args", "-test.v"}},
+		{"multiple packages", []string{"-race"}, []string{"./a", "./b"}, []string{"-race", "./a", "./b"}},
+		{"no packages", []string{"-race"}, nil, []string{"-race"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := insertPackagesBeforeArgs(tc.args, tc.packages); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("insertPackagesBeforeArgs() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRerunBaseArgs_DropsPackagePatterns(t *testing.T) {
 	in := []string{"-race", "./...", "-tags", "integration", "./internal/...", "-coverpkg", "./...", "-run", "TestX"}
 	want := []string{"-race", "-tags", "integration", "-coverpkg", "./...", "-run", "TestX"}

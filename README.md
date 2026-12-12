@@ -161,15 +161,17 @@ goship && echo "ship it"
 **4. Try the options** (about 1 minute):
 
 ```bash
-goship --min-coverage 80        # fail below 80% total statement coverage
-goship --rerun-fails 2          # retry failed tests twice, report flaky ones
-goship --slowest 10             # list the 10 slowest tests
-goship -f testname              # live output per test instead of per package
-goship -- -race -run TestParse  # pass flags through to go test
-goship -C ./subproject          # run in another directory
+goship --min-coverage 80              # fail below 80% total statement coverage
+goship --rerun-fails 2                # retry failed tests twice, report flaky ones
+goship --slowest 10                   # list the 10 slowest tests
+goship -f testname                    # live output per test instead of per package
+goship --gotest-race                  # pass -race to go test
+goship --gotest-run=TestParse         # pass -run=TestParse to go test
+goship --packages ./internal/...      # test only a package tree
+goship -C ./subproject                # run in another directory
 ```
 
-Anything after `--` goes to `go test`. If you pass your own package pattern (for example `./internal/...`), GoShip does not add `./...`.
+Prefix a `go test` flag with `--gotest-` to pass it through. Use `--packages` for package patterns; GoShip defaults to `./...` when it is omitted. See [Passing `go test` arguments](#passing-go-test-arguments).
 
 **5. Look at the reports** (about 1 minute):
 
@@ -323,11 +325,46 @@ By default GoShip writes `junit`, `cobertura`, and `lcov` to `reports/`. Choose 
 
 ## ⚙️ Configuration Reference
 
+### Passing `go test` arguments
+
+Prefix a `go test` flag with `--gotest-`:
+
+| GoShip argument | Passed to `go test` |
+|---|---|
+| `--gotest-race` | `-race` |
+| `--gotest-run=TestParse` | `-run=TestParse` |
+| `--gotest-tags='integration linux'` | `-tags=integration linux` |
+| `--gotest-coverpkg=./...` | `-coverpkg=./...` |
+| `--gotest-count=1` | `-count=1` |
+| `--gotest-args` | `-args` |
+| `--gotest-arg=ARG` | `ARG` unchanged |
+
+Use `=` for flags that take a value. Package patterns go in `--packages`; when omitted, GoShip uses `./...`. Packages are inserted before `-args`; everything after `-args` is passed to the test binary.
+
+```bash
+goship --packages ./... --gotest-race --gotest-run=TestParse
+goship --packages ./internal/... --gotest-tags=integration --gotest-count=1
+```
+
+For the GitHub Action, use `packages` and one `go test` argument per line in `test-args`:
+
+```yaml
+- uses: saintedlama/goship@v2
+  with:
+    packages: ./...
+    test-args: |
+      -race
+      -run
+      ^TestParse$
+```
+
+`-json` and `-coverprofile` are managed by GoShip and are rejected before `-args`. `--` remains a legacy raw pass-through for the complete remaining argument list and cannot be combined with `--packages`.
+
 <details>
 <summary><b>CLI flags and environment variables</b></summary>
 <br />
 
-Every flag has a matching environment variable, except `--verbose`, `--help`, and `--version`.
+GoShip flags have matching environment variables, except `--verbose`, `--help`, and `--version`. The `--gotest-*` pass-through arguments have no environment variable.
 
 | Flag | Environment variable | Default | Description |
 |---|---|---|---|
@@ -342,7 +379,10 @@ Every flag has a matching environment variable, except `--verbose`, `--help`, an
 | `--slowest` | `GOSHIP_SLOWEST` | `5` | Number of slowest tests to list (`0` disables) |
 | `--no-color` | `NO_COLOR` | off | Disable ANSI colors |
 | `-v`, `--verbose` | | off | Verbose diagnostic logging to stderr |
-| `-- <args>` | | | Extra arguments passed to `go test` |
+| `--packages` | `GOSHIP_PACKAGES` | `./...` | Package patterns to test (comma-separated) |
+| `--gotest-FLAG` | | | Pass `-FLAG` to `go test`; use `--gotest-FLAG=VALUE` for values |
+| `--gotest-arg=ARG` | | | Pass `ARG` to `go test` unchanged |
+| `-- <args>` | | | Legacy raw pass-through for the complete argument list |
 
 Exit codes: `0` success, `1` test failures, build errors, a missed statement coverage gate, or a runtime error.
 
@@ -363,7 +403,8 @@ Exit codes: `0` success, `1` test failures, build errors, a missed statement cov
 | `reporter` | `auto` | End-of-run reporter (`auto`, `terminal`, `github`, `gitlab`) |
 | `export` | `junit,cobertura,lcov` | File exporters (see [Exported Reports](#-exported-reports)) |
 | `export-dir` | `reports` | Directory for exported report files |
-| `args` | `""` | Extra arguments passed to `go test`, split on whitespace (quoting is not supported) |
+| `packages` | `./...` | Package patterns to test (comma-separated) |
+| `test-args` | `""` | Extra `go test` arguments, one per line |
 
 </details>
 

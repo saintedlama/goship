@@ -42,8 +42,12 @@ inputs:
     description: 'Directory to write exported report files'
     required: false
     default: 'reports'
-  args:
-    description: 'Extra arguments passed through to go test'
+  packages:
+    description: 'Package patterns to test (comma-separated; default ./...)'
+    required: false
+    default: './...'
+  test-args:
+    description: 'Extra go test arguments, one per line'
     required: false
     default: ''
 
@@ -107,7 +111,8 @@ runs:
         GOSHIP_SLOWEST: ${{ inputs.slowest }}
         GOSHIP_EXPORTS: ${{ inputs.export }}
         GOSHIP_EXPORT_DIR: ${{ inputs.export-dir }}
-        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_PACKAGES: ${{ inputs.packages }}
+        INPUT_TEST_ARGS: ${{ inputs.test-args }}
         ACTION_PATH: ${{ github.action_path }}
         ACTION_REF: ${{ github.action_ref }}
         ACTION_REPO: ${{ github.action_repository }}
@@ -196,9 +201,33 @@ runs:
           )
         fi
 
-        if [[ -n "${INPUT_ARGS:-}" ]]; then
-          read -ra extra_args <<< "$INPUT_ARGS"
-          exec "$bin" -- "${extra_args[@]}"
-        else
-          exec "$bin"
+        pkg_args=()
+        if [[ -n "${INPUT_PACKAGES:-}" ]]; then
+          IFS=',' read -ra packages <<< "${INPUT_PACKAGES}"
+          for pkg in "${packages[@]}"; do
+            if [[ -n "$pkg" ]]; then
+              pkg_args+=(--packages "$pkg")
+            fi
+          done
         fi
+
+        test_args=()
+        if [[ -n "${INPUT_TEST_ARGS:-}" ]]; then
+          while IFS= read -r line; do
+            line="${line%$'\r'}"
+            if [[ -n "$line" ]]; then
+              test_args+=("$line")
+            fi
+          done <<< "$INPUT_TEST_ARGS"
+        fi
+
+        cmd=("$bin")
+        if (( ${#pkg_args[@]} )); then
+          cmd+=("${pkg_args[@]}")
+        fi
+        if (( ${#test_args[@]} )); then
+          for arg in "${test_args[@]}"; do
+            cmd+=("--gotest-arg=$arg")
+          done
+        fi
+        exec "${cmd[@]}"

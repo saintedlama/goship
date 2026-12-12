@@ -49,7 +49,9 @@ func (r Result) Passed() bool {
 type Config struct {
 	WorkingDirectory string
 	Coverage         bool     // whether to collect and report coverage
-	TestArgs         []string // extra arguments passed through to go test
+	TestArgs         []string // raw go test flags
+	Packages         []string // package patterns to test; empty defaults to ./...
+	RawArgs          bool     // TestArgs is the complete go test argument list
 	MinCoverage      float64  // minimum total statement coverage percentage; 0 disables the gate
 	RerunFails       int      // rerun failed tests up to N times; 0 disables
 	Slowest          int      // number of slowest tests to list; 0 disables
@@ -183,8 +185,12 @@ func runTests(cfg Config) (*tester.Results, *coverage.Results, error) {
 	}
 
 	testArgs = append(testArgs, cfg.TestArgs...)
-	if !hasPackageArg(cfg.TestArgs) {
-		testArgs = append(testArgs, "./...")
+	if !cfg.RawArgs {
+		packages := cfg.Packages
+		if len(packages) == 0 {
+			packages = []string{"./..."}
+		}
+		testArgs = insertPackagesBeforeArgs(testArgs, packages)
 	}
 
 	var onEvent func(tester.Event)
@@ -235,20 +241,33 @@ func runTests(cfg Config) (*tester.Results, *coverage.Results, error) {
 	return results, coverageResults, nil
 }
 
-func hasPackageArg(args []string) bool {
-	for _, arg := range args {
-		if isPackageArg(arg) {
-			return true
-		}
-	}
-	return false
-}
-
 func isPackageArg(arg string) bool {
 	return arg == "." || arg == "..." ||
 		strings.HasPrefix(arg, "./") || strings.HasPrefix(arg, "../") ||
 		strings.HasPrefix(arg, `.\`) || strings.HasPrefix(arg, `..\`) ||
 		strings.HasSuffix(arg, "/...")
+}
+
+// insertPackagesBeforeArgs adds package patterns to go test arguments. When a
+// -args token is present, packages must precede it because everything after it
+// is passed to the test binary.
+func insertPackagesBeforeArgs(args, packages []string) []string {
+	if len(packages) == 0 {
+		return args
+	}
+	out := make([]string, 0, len(args)+len(packages))
+	inserted := false
+	for _, arg := range args {
+		if !inserted && arg == "-args" {
+			out = append(out, packages...)
+			inserted = true
+		}
+		out = append(out, arg)
+	}
+	if !inserted {
+		out = append(out, packages...)
+	}
+	return out
 }
 
 // rerunBaseArgs returns the go test flags to reuse when rerunning failed

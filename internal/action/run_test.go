@@ -110,6 +110,39 @@ func TestFlaky(t *testing.T) {
 }
 `
 
+const twoTestsOneFailing = `package m
+
+import "testing"
+
+func TestA(t *testing.T) {}
+
+func TestB(t *testing.T) {
+	t.Fatal("boom")
+}
+`
+
+func TestRun_TestArgsNarrowExecution(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	dir := writeModule(t, map[string]string{
+		"go.mod":    "module example.com/m\n\ngo 1.21\n",
+		"m.go":      "package m\n",
+		"m_test.go": twoTestsOneFailing,
+	})
+
+	var buf bytes.Buffer
+	res, err := Run(Config{
+		WorkingDirectory: dir,
+		TestArgs:         []string{"-run=^TestA$"},
+		Packages:         []string{"./..."},
+		Reporter:         quietReporter(&buf),
+	})
+	require.NoError(t, err)
+	assert.True(t, res.Passed())
+	assert.Contains(t, buf.String(), "1 total, 1 passed, 0 failed, 0 skipped")
+}
+
 func TestRun_RerunFailsMarksFlaky(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs go test")

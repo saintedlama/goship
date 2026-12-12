@@ -53,11 +53,16 @@ jobs:
         id: goship
         uses: saintedlama/goship@v2
         with:
+          packages: ./...    # Default: ./...
           coverage: true     # Default: true
           min-coverage: 70   # Default: 0 (disabled)
           rerun-fails: 1     # Default: 0 (disabled)
           slowest: 5         # Default: 5
+          test-args: |       # One go test argument per line
+            -race
 ```
+
+Pass `go test` flags on the CLI with the `--gotest-` prefix (for example `--gotest-race`, `--gotest-run=TestFoo`) and package patterns with `--packages`. In the action, use `test-args` (one argument per line) and `packages`.
 
 See [README.md](README.md) for all inputs, outputs, and CLI flags.
 
