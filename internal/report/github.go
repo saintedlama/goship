@@ -3,7 +3,6 @@ package report
 import (
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"sort"
 	"strings"
@@ -152,35 +151,21 @@ func githubStatus(action string) string {
 	}
 }
 
-func githubCoverageSquare(pct float64) string {
-	switch {
-	case pct >= 80:
-		return "🟩"
-	case pct >= 60:
-		return "🟨"
-	default:
-		return "🟥"
-	}
-}
+const maxCoverageChartPackages = 20
 
-// githubCoverageBar renders a GitHub-friendly coverage bar. HTML styling is
-// stripped by GitHub's Markdown sanitizer, so emoji squares are the most
-// reliable visual bar in step summaries.
-func githubCoverageBar(pct float64, width int) string {
-	if width <= 0 {
-		return ""
+func mermaidLabel(s string) string {
+	if len(s) > 40 {
+		parts := strings.Split(s, "/")
+		if len(parts) > 2 {
+			s = "…/" + strings.Join(parts[len(parts)-2:], "/")
+		}
+		if len(s) > 40 {
+			s = "…" + s[len(s)-39:]
+		}
 	}
-	if pct < 0 {
-		pct = 0
-	}
-	if pct > 100 {
-		pct = 100
-	}
-	filled := int(math.Round(pct / 100 * float64(width)))
-	if filled > width {
-		filled = width
-	}
-	return strings.Repeat(githubCoverageSquare(pct), filled) + strings.Repeat("⬜", width-filled)
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `"`, `\"`)
+	return `"` + s + `"`
 }
 
 func escapeAnnotationData(s string) string {
@@ -213,8 +198,7 @@ func buildSummaryMarkdown(data Data) string {
 	}
 
 	if coverageResults != nil {
-		line := fmt.Sprintf("- 📊 **Statement coverage:** %.1f%% %s",
-			coverageResults.Total, githubCoverageBar(coverageResults.Total, 10))
+		line := fmt.Sprintf("- 📊 **Statement coverage:** %.1f%%", coverageResults.Total)
 		if enabled, ok := coverageGate(data); enabled {
 			status := "passed"
 			if !ok {
@@ -355,19 +339,50 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 			return entries[i].short < entries[j].short
 		})
 
+		chartEntries := entries
+		chartTitle := "Statement coverage by package"
+		if len(entries) > maxCoverageChartPackages {
+			chartEntries = append([]covEntry(nil), entries...)
+			sort.Slice(chartEntries, func(i, j int) bool {
+				if chartEntries[i].pkg.Percent != chartEntries[j].pkg.Percent {
+					return chartEntries[i].pkg.Percent < chartEntries[j].pkg.Percent
+				}
+				return chartEntries[i].short < chartEntries[j].short
+			})
+			chartEntries = chartEntries[:maxCoverageChartPackages]
+			sort.Slice(chartEntries, func(i, j int) bool {
+				return chartEntries[i].short < chartEntries[j].short
+			})
+			chartTitle = fmt.Sprintf("Lowest statement coverage (%d of %d packages)", maxCoverageChartPackages, len(entries))
+		}
+
+		labels := make([]string, len(chartEntries))
+		values := make([]string, len(chartEntries))
+		for i, e := range chartEntries {
+			labels[i] = mermaidLabel(e.short)
+			values[i] = fmt.Sprintf("%.1f", e.pkg.Percent)
+		}
+
+		fmt.Fprintln(&b, "```mermaid")
+		fmt.Fprintln(&b, "xychart-beta")
+		fmt.Fprintf(&b, "    title %s\n", mermaidLabel(chartTitle))
+		fmt.Fprintf(&b, "    x-axis [%s]\n", strings.Join(labels, ", "))
+		fmt.Fprintln(&b, `    y-axis "Coverage %" 0 --> 100`)
+		fmt.Fprintf(&b, "    bar [%s]\n", strings.Join(values, ", "))
+		fmt.Fprintln(&b, "```")
+		fmt.Fprintln(&b)
+
 		fmt.Fprintln(&b, "| Package | Coverage |")
 		fmt.Fprintln(&b, "|---------|----------|")
 		for _, e := range entries {
-			fmt.Fprintf(&b, "| `%s` | %s %.1f%% |\n",
-				e.short, githubCoverageBar(e.pkg.Percent, 10), e.pkg.Percent)
+			fmt.Fprintf(&b, "| `%s` | %.1f%% |\n", e.short, e.pkg.Percent)
 		}
 		fmt.Fprintln(&b)
 	}
 
 	fmt.Fprintln(&b, "### 📊 Coverage Summary")
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "%d package(s), %s %.1f%% statements\n",
-		len(results.Packages), githubCoverageBar(results.Total, 10), results.Total)
+	fmt.Fprintf(&b, "%d package(s), %.1f%% statements\n", len(results.Packages), results.Total)
 	if enabled, _ := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
 		fmt.Fprintln(&b)
 		fmt.Fprintln(&b, gateText(Data{Coverage: results, MinCoverage: minCoverage}))
