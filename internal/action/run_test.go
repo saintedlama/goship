@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,7 +17,9 @@ func writeModule(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, content := range files {
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
+		target := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(target), 0o755))
+		require.NoError(t, os.WriteFile(target, []byte(content), 0o600))
 	}
 	chdirBack(t) // registered after TempDir so cwd is restored before cleanup
 	return dir
@@ -142,6 +145,34 @@ func TestRun_ChecksFail(t *testing.T) {
 	assert.False(t, res.Checks[0].Passed)
 	assert.Contains(t, buf.String(), "Checks")
 	assert.Contains(t, buf.String(), "gofmt")
+}
+
+func TestRun_CoverageIgnoreExcludesPackage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	dir := writeModule(t, map[string]string{
+		"go.mod":             "module example.com/m\n\ngo 1.27.1\n",
+		"app/app.go":         "package app\n\nfunc A() int { return 1 }\n",
+		"app/app_test.go":    "package app\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { if A() != 1 { t.Fatal() } }\n",
+		"mocks/mock.go":      "package mocks\n\nfunc B() int { return 2 }\n",
+		"mocks/mock_test.go": "package mocks\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
+	})
+
+	var buf bytes.Buffer
+	res, err := Run(Config{
+		WorkingDirectory: dir,
+		Coverage:         true,
+		Packages:         []string{"./..."},
+		CoverageIgnore:   []string{"*/mocks"},
+		Reporter:         quietReporter(&buf),
+	})
+	require.NoError(t, err)
+	assert.True(t, res.HasCoverage)
+	assert.Equal(t, 100.0, res.CoveragePct)
+	output := buf.String()
+	coverageOutput := output[strings.Index(output, "Statement Coverage"):]
+	assert.NotContains(t, coverageOutput, "mocks")
 }
 
 func TestRun_TestArgsNarrowExecution(t *testing.T) {

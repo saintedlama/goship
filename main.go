@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -25,24 +26,30 @@ var (
 var errTestsFailed = errors.New("tests failed")
 
 type CLI struct {
-	Dir         string           `short:"C" default:"." env:"WORKING_DIRECTORY" help:"Working directory to run tests in."`
-	Format      string           `short:"f" default:"auto" env:"GOSHIP_FORMAT" help:"Live test output format (auto, pkgname, testname, dots, github, quiet)."`
-	Reporter    string           `short:"o" default:"auto" env:"GOSHIP_REPORTER" help:"Stdout/CI reporter (auto, terminal, github, gitlab)."`
-	Export      []string         `short:"e" default:"junit,cobertura,lcov" env:"GOSHIP_EXPORTS" help:"File exporters (junit, opentest, ctrf, tap, cobertura, lcov, coverprofile, jacoco, clover, all, none)."`
-	ExportDir   string           `default:"reports" env:"GOSHIP_EXPORT_DIR" help:"Directory to write exported report files."`
-	Coverage    bool             `default:"true" negatable:"" env:"COVERAGE" help:"Collect and report statement coverage."`
-	MinCoverage float64          `name:"min-coverage" default:"0" env:"GOSHIP_MIN_COVERAGE" help:"Fail when total statement coverage is below this percentage (0 disables)."`
-	RerunFails  int              `name:"rerun-fails" default:"0" env:"GOSHIP_RERUN_FAILS" help:"Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables)."`
-	Slowest     int              `default:"5" env:"GOSHIP_SLOWEST" help:"Number of slowest tests to list in the summary (0 disables)."`
-	Checks      []string         `name:"checks" default:"gofmt,vet,tidy" env:"GOSHIP_CHECKS" help:"Repository checks (gofmt, vet, tidy; use none to disable)."`
-	NoChecks    bool             `name:"no-checks" help:"Disable repository checks."`
-	NoColor     bool             `env:"NO_COLOR" help:"Disable ANSI color output."`
-	Verbose     bool             `short:"v" default:"false" help:"Enable verbose diagnostic logging."`
-	Version     kong.VersionFlag `help:"Print version information."`
-	Packages    []string         `name:"packages" env:"GOSHIP_PACKAGES" help:"Package patterns to test (default ./...)."`
+	Dir            string           `short:"C" default:"." env:"WORKING_DIRECTORY" help:"Working directory to run tests in."`
+	Format         string           `short:"f" default:"auto" env:"GOSHIP_FORMAT" help:"Live test output format (auto, pkgname, testname, dots, github, quiet)."`
+	Reporter       string           `short:"o" default:"auto" env:"GOSHIP_REPORTER" help:"Stdout/CI reporter (auto, terminal, github, gitlab)."`
+	Export         []string         `short:"e" default:"junit,cobertura,lcov" env:"GOSHIP_EXPORTS" help:"File exporters (junit, opentest, ctrf, tap, cobertura, lcov, coverprofile, jacoco, clover, all, none)."`
+	ExportDir      string           `default:"reports" env:"GOSHIP_EXPORT_DIR" help:"Directory to write exported report files."`
+	Coverage       bool             `default:"true" negatable:"" env:"COVERAGE" help:"Collect and report statement coverage."`
+	MinCoverage    float64          `name:"min-coverage" default:"0" env:"GOSHIP_MIN_COVERAGE" help:"Fail when total statement coverage is below this percentage (0 disables)."`
+	RerunFails     int              `name:"rerun-fails" default:"0" env:"GOSHIP_RERUN_FAILS" help:"Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables)."`
+	Slowest        int              `default:"5" env:"GOSHIP_SLOWEST" help:"Number of slowest tests to list in the summary (0 disables)."`
+	Checks         []string         `name:"checks" default:"gofmt,vet,tidy" env:"GOSHIP_CHECKS" help:"Repository checks (gofmt, vet, tidy; use none to disable)."`
+	NoChecks       bool             `name:"no-checks" help:"Disable repository checks."`
+	CoverageIgnore []string         `name:"coverage-ignore" env:"GOSHIP_COVERAGE_IGNORE" help:"Package patterns to exclude from coverage (repeatable or comma-separated)."`
+	NoColor        bool             `env:"NO_COLOR" help:"Disable ANSI color output."`
+	Verbose        bool             `short:"v" default:"false" help:"Enable verbose diagnostic logging."`
+	Version        kong.VersionFlag `help:"Print version information."`
+	Packages       []string         `name:"packages" env:"GOSHIP_PACKAGES" help:"Package patterns to test (default ./...)."`
 
 	TestArgs []string `kong:"-"`
 	RawArgs  bool     `kong:"-"`
+
+	Runner func(action.Config) (action.Result, error) `kong:"-"`
+	Getenv func(string) string                        `kong:"-"`
+	Stdout io.Writer                                  `kong:"-"`
+	Stderr io.Writer                                  `kong:"-"`
 }
 
 func (c *CLI) Run() error {
@@ -50,9 +57,22 @@ func (c *CLI) Run() error {
 	if c.Verbose {
 		level = slog.LevelInfo
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
+	stderr := c.Stderr
+	if stderr == nil {
+		stderr = os.Stderr
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level})))
 
-	ghOutput := os.Getenv("GITHUB_OUTPUT")
+	getenv := c.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	runner := c.Runner
+	if runner == nil {
+		runner = action.Run
+	}
+
+	ghOutput := getenv("GITHUB_OUTPUT")
 	if ghOutput != "" && !filepath.IsAbs(ghOutput) {
 		if abs, err := filepath.Abs(ghOutput); err == nil {
 			ghOutput = abs
@@ -82,6 +102,12 @@ func (c *CLI) Run() error {
 	env := report.DefaultEnv()
 	env.NoColor = c.NoColor
 	env.ModulePath = modPath
+	if c.Stdout != nil {
+		env.Out = c.Stdout
+	}
+	if c.Stderr != nil {
+		env.Err = c.Stderr
+	}
 
 	fmtr, err := report.SelectFormatter(c.Format, env)
 	if err != nil {
@@ -98,13 +124,14 @@ func (c *CLI) Run() error {
 		return err
 	}
 
-	res, err := action.Run(action.Config{
+	res, err := runner(action.Config{
 		WorkingDirectory: c.Dir,
 		Coverage:         c.Coverage,
 		TestArgs:         c.TestArgs,
 		Packages:         normalizePackages(c.Packages),
 		RawArgs:          c.RawArgs,
 		Checks:           checks,
+		CoverageIgnore:   normalizePackages(c.CoverageIgnore),
 		ModulePath:       modPath,
 		Formatter:        fmtr,
 		Reporter:         rep,
@@ -127,41 +154,60 @@ func (c *CLI) Run() error {
 }
 
 func main() {
-	goshipArgs, testArgs, raw, err := splitArgs(os.Args[1:])
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	goshipArgs, testArgs, raw, err := splitArgs(args)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goship: %v\n", err)
-		os.Exit(1)
+		fmt.Fprintf(stderr, "goship: %v\n", err)
+		return 1
 	}
 
 	var cli CLI
+	cli.Stdout = stdout
+	cli.Stderr = stderr
 	parser, err := kong.New(&cli,
 		kong.Name("goship"),
 		kong.Description("Run Go tests, statement coverage, and repository checks with shipshape terminal, CI, and file reporting. Pass go test flags with --gotest-FLAG (for example --gotest-race) and package patterns with --packages."),
 		kong.UsageOnError(),
+		kong.Writers(stdout, stderr),
 		kong.Vars{
 			"version": fmt.Sprintf("goship %s (commit: %s, built: %s)", version, commit, date),
 		},
 	)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goship: %v\n", err)
-		os.Exit(1)
+		fmt.Fprintf(stderr, "goship: %v\n", err)
+		return 1
 	}
 	ctx, err := parser.Parse(goshipArgs)
-	parser.FatalIfErrorf(err)
+	if err != nil {
+		var parseErr *kong.ParseError
+		if errors.As(err, &parseErr) && parseErr.Context != nil {
+			_ = parseErr.Context.PrintUsage(false)
+			fmt.Fprintln(stdout)
+		}
+		parser.Errorf("%s", err)
+		if errors.As(err, &parseErr) {
+			return parseErr.ExitCode()
+		}
+		return 1
+	}
 
 	cli.TestArgs = testArgs
 	cli.RawArgs = raw
 	if raw && len(cli.Packages) > 0 {
-		fmt.Fprintln(os.Stderr, "goship: --packages cannot be combined with --")
-		os.Exit(1)
+		fmt.Fprintln(stderr, "goship: --packages cannot be combined with --")
+		return 1
 	}
 
 	if err := ctx.Run(); err != nil {
 		if !errors.Is(err, errTestsFailed) {
-			fmt.Fprintf(os.Stderr, "goship: %v\n", err)
+			fmt.Fprintf(stderr, "goship: %v\n", err)
 		}
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // splitArgs separates GoShip arguments from go test arguments. Arguments
