@@ -58,16 +58,6 @@ func flakyDescription(ft tester.FlakyTest) string {
 	return fmt.Sprintf("passed on attempt %d", ft.Attempts)
 }
 
-// testPrefix returns the common package prefix across the result packages.
-func testPrefix(results *tester.Results) string {
-	names := make([]string, len(results.Packages))
-	for i, p := range results.Packages {
-		names[i] = p.Name
-	}
-	_, prefix := commonRoot(names)
-	return prefix
-}
-
 // summaryCounts renders "N total, N passed, N failed, N skipped" plus a
 // trailing flaky count when any test needed a rerun.
 func summaryCounts(results *tester.Results) string {

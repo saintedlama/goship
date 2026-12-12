@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -44,6 +45,11 @@ type CLI struct {
 
 	TestArgs []string `kong:"-"`
 	RawArgs  bool     `kong:"-"`
+
+	Runner func(action.Config) (action.Result, error) `kong:"-"`
+	Getenv func(string) string                        `kong:"-"`
+	Stdout io.Writer                                  `kong:"-"`
+	Stderr io.Writer                                  `kong:"-"`
 }
 
 func (c *CLI) Run() error {
@@ -51,9 +57,22 @@ func (c *CLI) Run() error {
 	if c.Verbose {
 		level = slog.LevelInfo
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
+	stderr := c.Stderr
+	if stderr == nil {
+		stderr = os.Stderr
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level})))
 
-	ghOutput := os.Getenv("GITHUB_OUTPUT")
+	getenv := c.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	runner := c.Runner
+	if runner == nil {
+		runner = action.Run
+	}
+
+	ghOutput := getenv("GITHUB_OUTPUT")
 	if ghOutput != "" && !filepath.IsAbs(ghOutput) {
 		if abs, err := filepath.Abs(ghOutput); err == nil {
 			ghOutput = abs
@@ -83,6 +102,12 @@ func (c *CLI) Run() error {
 	env := report.DefaultEnv()
 	env.NoColor = c.NoColor
 	env.ModulePath = modPath
+	if c.Stdout != nil {
+		env.Out = c.Stdout
+	}
+	if c.Stderr != nil {
+		env.Err = c.Stderr
+	}
 
 	fmtr, err := report.SelectFormatter(c.Format, env)
 	if err != nil {
@@ -99,7 +124,7 @@ func (c *CLI) Run() error {
 		return err
 	}
 
-	res, err := action.Run(action.Config{
+	res, err := runner(action.Config{
 		WorkingDirectory: c.Dir,
 		Coverage:         c.Coverage,
 		TestArgs:         c.TestArgs,
@@ -129,41 +154,60 @@ func (c *CLI) Run() error {
 }
 
 func main() {
-	goshipArgs, testArgs, raw, err := splitArgs(os.Args[1:])
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	goshipArgs, testArgs, raw, err := splitArgs(args)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goship: %v\n", err)
-		os.Exit(1)
+		fmt.Fprintf(stderr, "goship: %v\n", err)
+		return 1
 	}
 
 	var cli CLI
+	cli.Stdout = stdout
+	cli.Stderr = stderr
 	parser, err := kong.New(&cli,
 		kong.Name("goship"),
 		kong.Description("Run Go tests, statement coverage, and repository checks with shipshape terminal, CI, and file reporting. Pass go test flags with --gotest-FLAG (for example --gotest-race) and package patterns with --packages."),
 		kong.UsageOnError(),
+		kong.Writers(stdout, stderr),
 		kong.Vars{
 			"version": fmt.Sprintf("goship %s (commit: %s, built: %s)", version, commit, date),
 		},
 	)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "goship: %v\n", err)
-		os.Exit(1)
+		fmt.Fprintf(stderr, "goship: %v\n", err)
+		return 1
 	}
 	ctx, err := parser.Parse(goshipArgs)
-	parser.FatalIfErrorf(err)
+	if err != nil {
+		var parseErr *kong.ParseError
+		if errors.As(err, &parseErr) && parseErr.Context != nil {
+			_ = parseErr.Context.PrintUsage(false)
+			fmt.Fprintln(stdout)
+		}
+		parser.Errorf("%s", err)
+		if errors.As(err, &parseErr) {
+			return parseErr.ExitCode()
+		}
+		return 1
+	}
 
 	cli.TestArgs = testArgs
 	cli.RawArgs = raw
 	if raw && len(cli.Packages) > 0 {
-		fmt.Fprintln(os.Stderr, "goship: --packages cannot be combined with --")
-		os.Exit(1)
+		fmt.Fprintln(stderr, "goship: --packages cannot be combined with --")
+		return 1
 	}
 
 	if err := ctx.Run(); err != nil {
 		if !errors.Is(err, errTestsFailed) {
-			fmt.Fprintf(os.Stderr, "goship: %v\n", err)
+			fmt.Fprintf(stderr, "goship: %v\n", err)
 		}
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // splitArgs separates GoShip arguments from go test arguments. Arguments

@@ -2,9 +2,12 @@ package report
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 
 	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/coverage"
@@ -308,4 +311,78 @@ func TestGitLabReporter_FailureExpandsSectionAndFooter(t *testing.T) {
 			t.Errorf("output missing %q:\n%q", want, out)
 		}
 	}
+}
+
+func TestGitLabReporter_ChecksAndBuildError(t *testing.T) {
+	var buf bytes.Buffer
+	rep := &GitLabReporter{Out: &buf, Now: func() time.Time { return time.Unix(2, 0) }}
+
+	data := Data{
+		Checks: []check.Result{
+			{Name: "gofmt", Passed: true},
+			{Name: "vet", Output: "bad.go:1: diagnostic"},
+		},
+		Tests: &tester.Results{BuildError: "compile error"},
+	}
+	if err := rep.Report(data); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{
+		"section_start:2:goship_checks[collapsed=false]\r\x1b[0KChecks: failed",
+		"section_start:2:goship_tests[collapsed=false]\r\x1b[0KTests: build failed",
+		"Tests failed",
+		"Checks failed",
+		"compile error",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%q", want, out)
+		}
+	}
+}
+
+func TestGitLabReporter_ChecksPassed(t *testing.T) {
+	var buf bytes.Buffer
+	rep := &GitLabReporter{Out: &buf, Now: func() time.Time { return time.Unix(3, 0) }}
+	if err := rep.Report(Data{Checks: []check.Result{{Name: "gofmt", Passed: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "section_start:3:goship_checks[collapsed=true]\r\x1b[0KChecks: passed") {
+		t.Errorf("missing passed checks section:\n%q", out)
+	}
+	if strings.Contains(out, "Checks failed") {
+		t.Errorf("unexpected checks footer:\n%q", out)
+	}
+}
+
+func TestGitLabReporter_ReportError(t *testing.T) {
+	rep := &GitLabReporter{Out: failingWriter{}}
+	if err := rep.Report(Data{}); err == nil {
+		t.Fatal("expected write error")
+	}
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errWrite }
+
+var errWrite = errors.New("write failed")
+
+func TestCoverageBar_Clamps(t *testing.T) {
+	assert.Equal(t, strings.Repeat("░", 4), coverageBar(-10, 4))
+	assert.Equal(t, strings.Repeat("█", 4), coverageBar(120, 4))
+	assert.Equal(t, strings.Repeat("█", 2)+strings.Repeat("░", 2), coverageBar(50, 4))
+}
+
+func TestCleanTestOutput(t *testing.T) {
+	lines := []string{
+		"=== RUN   TestBad\n",
+		"--- FAIL: TestBad (0.00s)\n",
+		"    foo_test.go:10: expected 1\n",
+		"\n",
+	}
+	assert.Equal(t, []string{"foo_test.go:10: expected 1"}, cleanTestOutput(lines, "TestBad"))
+
+	assert.Equal(t, []string{"=== RUN   Other"}, cleanTestOutput([]string{"=== RUN   Other", ""}, "TestBad"))
 }

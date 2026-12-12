@@ -1,9 +1,12 @@
 package report
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/saintedlama/goship/v2/internal/coverage"
 	"github.com/saintedlama/goship/v2/internal/tester"
@@ -141,6 +144,40 @@ func TestBuildCoverageMarkdown_Heading(t *testing.T) {
 	md := buildCoverageMarkdown(coverageResults(82.5), 0)
 	assert.Contains(t, md, "82.5%")
 	assert.Contains(t, md, "Statement Coverage")
+}
+
+func TestReadModulePath(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/m\n\ngo 1.27.1\n"), 0o600))
+	sub := filepath.Join(root, "a", "b")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+
+	assert.Equal(t, "example.com/m", ReadModulePath(sub))
+}
+
+func TestReadModulePath_Comment(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/m // comment\n"), 0o600))
+	assert.Equal(t, "example.com/m", ReadModulePath(dir))
+}
+
+func TestReadModulePath_NoModuleLine(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("go 1.27.1\n"), 0o600))
+	assert.Empty(t, ReadModulePath(dir))
+}
+
+func TestReadModulePath_NoModuleFile(t *testing.T) {
+	assert.Empty(t, ReadModulePath(t.TempDir()))
+}
+
+func TestIsTerminal(t *testing.T) {
+	assert.False(t, isTerminal(nil))
+
+	f, err := os.CreateTemp(t.TempDir(), "not-a-tty")
+	require.NoError(t, err)
+	defer f.Close()
+	assert.False(t, isTerminal(f))
 }
 
 func TestBuildCoverageMarkdown_Statements(t *testing.T) {
