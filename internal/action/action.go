@@ -31,15 +31,20 @@ type ExportedFile struct {
 
 // Result holds the per-step outcome of a Run.
 type Result struct {
-	Test          StepStatus
-	Coverage      StepStatus
-	CoveragePct   float64 // total statement coverage percentage; valid when HasCoverage
-	HasCoverage   bool
-	Flaky         int // tests that failed initially but passed on rerun
-	Checks        []check.Result
-	ExportDir     string
-	Exported      []string
-	ExportedFiles []ExportedFile
+	Test            StepStatus
+	TestsPassed     int
+	TestsFailed     int
+	TestsSkipped    int
+	Coverage        StepStatus
+	CoveragePct     float64 // total statement coverage percentage; valid when HasCoverage
+	CoverageCovered int     // covered statements; valid when HasCoverage
+	CoverageTotal   int     // total statements; valid when HasCoverage
+	HasCoverage     bool
+	Flaky           int // tests that failed initially but passed on rerun
+	Checks          []check.Result
+	ExportDir       string
+	Exported        []string
+	ExportedFiles   []ExportedFile
 }
 
 // Passed reports whether tests, coverage, and checks passed.
@@ -104,14 +109,16 @@ func Run(cfg Config) (Result, error) {
 		} else {
 			res.Test = StatusPassed
 		}
-	}
-	if testResults != nil {
+		res.TestsPassed = testResults.Passed()
+		res.TestsFailed = testResults.Failed()
+		res.TestsSkipped = testResults.Skipped()
 		res.Flaky = testResults.Flaky()
 	}
 	if coverageResults != nil {
 		res.Coverage = StatusPassed
 		res.HasCoverage = true
 		res.CoveragePct = coverageResults.Total
+		res.CoverageCovered, res.CoverageTotal = statementCounts(coverageResults)
 		if cfg.MinCoverage > 0 && coverageResults.Total < cfg.MinCoverage {
 			slog.Warn("coverage below minimum", "total", coverageResults.Total, "minimum", cfg.MinCoverage)
 			res.Coverage = StatusFailed
@@ -181,6 +188,17 @@ func workspacePath(workingDir, rel string) string {
 		return filepath.ToSlash(filepath.Clean(rel))
 	}
 	return filepath.ToSlash(filepath.Clean(filepath.Join(workingDir, rel)))
+}
+
+func statementCounts(results *coverage.Results) (covered, total int) {
+	if results == nil {
+		return 0, 0
+	}
+	for _, pkg := range results.Packages {
+		covered += pkg.Covered
+		total += pkg.Total
+	}
+	return covered, total
 }
 
 // runTests runs go test and optionally collects a coverage profile.

@@ -46,17 +46,24 @@ func TestRerunBaseArgs_DropsPackagePatterns(t *testing.T) {
 func TestWriteGitHubOutputs_CoverageAndFlaky(t *testing.T) {
 	outFile := filepath.Join(t.TempDir(), "github_output")
 	require.NoError(t, WriteGitHubOutputs(outFile, Result{
-		Test:        StatusPassed,
-		Coverage:    StatusFailed,
-		HasCoverage: true,
-		CoveragePct: 74.46,
-		Flaky:       2,
+		Test:            StatusPassed,
+		TestsPassed:     7,
+		TestsFailed:     2,
+		TestsSkipped:    1,
+		Coverage:        StatusFailed,
+		HasCoverage:     true,
+		CoveragePct:     74.46,
+		CoverageCovered: 120,
+		CoverageTotal:   160,
+		Flaky:           2,
 	}))
 	raw, err := os.ReadFile(outFile)
 	require.NoError(t, err)
 	got := string(raw)
 	assert.Contains(t, got, "passed=false\n", "statement coverage gate failure must fail the run")
 	assert.Contains(t, got, "coverage=74.5\n")
+	assert.Contains(t, got, "coverage-covered=120\n")
+	assert.Contains(t, got, "coverage-total=160\n")
 	assert.Contains(t, got, "flaky=2\n")
 }
 
@@ -66,5 +73,7 @@ func TestWriteGitHubOutputs_NoCoverageOutputWhenDisabled(t *testing.T) {
 	raw, err := os.ReadFile(outFile)
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), "coverage=")
+	assert.NotContains(t, string(raw), "coverage-covered=")
+	assert.NotContains(t, string(raw), "coverage-total=")
 	assert.Contains(t, string(raw), "flaky=0\n")
 }
