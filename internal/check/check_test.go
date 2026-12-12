@@ -40,6 +40,13 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
+func TestCommandResult_ExitZeroWithOutputPasses(t *testing.T) {
+	result := commandResult(Tidy, "go: downloading example.com/mod v1.0.0\n", nil)
+	if !result.Passed {
+		t.Fatalf("commandResult() = %+v, want pass", result)
+	}
+}
+
 func TestRunGofmtFailsForUnformattedFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "bad.go", "package m\nfunc  F() {}\n")

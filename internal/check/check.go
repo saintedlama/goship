@@ -86,10 +86,11 @@ func runGofmt(dir string) Result {
 	cmd.Stderr = &stderr
 
 	err := cmd.Run()
-	output := strings.TrimSpace(stdout.String())
-	if err == nil && output == "" {
+	files := strings.TrimSpace(stdout.String())
+	if err == nil && files == "" {
 		return Result{Name: Gofmt, Passed: true}
 	}
+	output := files
 	if output == "" {
 		output = strings.TrimSpace(stderr.String())
 	}
@@ -108,14 +109,7 @@ func runVet(dir string, packages []string) Result {
 	cmd.Stderr = &output
 
 	err := cmd.Run()
-	if err == nil && strings.TrimSpace(output.String()) == "" {
-		return Result{Name: Vet, Passed: true}
-	}
-	text := strings.TrimSpace(output.String())
-	if text == "" && err != nil {
-		text = err.Error()
-	}
-	return Result{Name: Vet, Output: text}
+	return commandResult(Vet, output.String(), err)
 }
 
 func runTidy(dir string) Result {
@@ -126,12 +120,16 @@ func runTidy(dir string) Result {
 	cmd.Stderr = &output
 
 	err := cmd.Run()
-	if err == nil && strings.TrimSpace(output.String()) == "" {
-		return Result{Name: Tidy, Passed: true}
+	return commandResult(Tidy, output.String(), err)
+}
+
+func commandResult(name, output string, err error) Result {
+	if err == nil {
+		return Result{Name: name, Passed: true}
 	}
-	text := strings.TrimSpace(output.String())
-	if text == "" && err != nil {
+	text := strings.TrimSpace(output)
+	if text == "" {
 		text = err.Error()
 	}
-	return Result{Name: Tidy, Output: text}
+	return Result{Name: name, Output: text}
 }
