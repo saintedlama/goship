@@ -1,12 +1,13 @@
 # GoShip
 
-Run Go tests and statement coverage with live console output, CI summaries, quality gates, and test and statement coverage report exports. GoShip is a Go CLI and a composite GitHub Action built on top of it.
+Run Go tests and statement coverage with live console output, CI summaries, quality gates, repository checks, and test and statement coverage report exports. GoShip is a Go CLI and a composite GitHub Action built on top of it.
 
-GoShip is deliberately scoped to **test execution and statement coverage**. Linting (`go vet`) and formatting (`gofmt`) checks are not part of the tool.
+GoShip is scoped to **test execution, statement coverage, and repository hygiene checks** (`gofmt`, `go vet`, `go mod tidy`). Checks are enabled by default and can be disabled with `--no-checks` or `--checks none`.
 
 ## What It Does
 
-- Runs `go test -json` (default package pattern `./...`), streams live output, and ends with a Tests section and a Statement Coverage section (header, details, summary).
+- Runs `go test -json` (default package pattern `./...`), streams live output, and ends with Checks, Tests, and Statement Coverage sections (header, details, summary).
+- Repository checks (`--checks`, default `gofmt,vet,tidy`; `--checks none` or `--no-checks` disables): formatting, vet, and module tidiness.
 - Statement coverage gate (`--min-coverage`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
 - End-of-run reporters chosen from environment capabilities: `terminal` (fallback), `github` (step summary, annotations), `gitlab` (collapsible log sections and a `Total statement coverage: N%` line).
 - File exporters: `junit`, `opentest`, `ctrf`, `tap`, `cobertura`, `lcov`, `coverprofile`, `jacoco`, `clover`. Default: `junit,cobertura,lcov` into `reports/`.
@@ -18,7 +19,8 @@ GoShip is deliberately scoped to **test execution and statement coverage**. Lint
 |---|---|
 | `main.go` | Kong CLI definition, flag validation, wiring |
 | `action.yml` | Composite GitHub Action (downloads a checksummed release binary on tagged refs, otherwise builds from source with the runner's Go) |
-| `internal/action` | `Run` orchestration, statement coverage gate, reruns, `$GITHUB_OUTPUT` writer |
+| `internal/action` | `Run` orchestration, statement coverage gate, checks, reruns, `$GITHUB_OUTPUT` writer |
+| `internal/check` | `gofmt`, `go vet`, and `go mod tidy -diff` checks |
 | `internal/tester` | `go test -json` runner/parser, slowest tests, flaky rerun logic |
 | `internal/coverage` | Statement coverage profile parsing and per-package aggregation |
 | `internal/report` | Live formatters and end-of-run reporters (terminal, github, gitlab) selected through a registry |
@@ -58,6 +60,7 @@ jobs:
           min-coverage: 70   # Default: 0 (disabled)
           rerun-fails: 1     # Default: 0 (disabled)
           slowest: 5         # Default: 5
+          checks: gofmt,vet,tidy  # Default: all; use none to disable
           test-args: |       # One go test argument per line
             -race
 ```
@@ -68,7 +71,7 @@ See [README.md](README.md) for all inputs, outputs, and CLI flags.
 
 ## Development Conventions
 
-- Run `make test` (runs goship itself with `--min-coverage 75 --rerun-fails 1`, enforcing statement coverage), `go vet ./...`, and `gofmt -l .` before finishing a change.
+- Run `make test` (runs goship itself with `--min-coverage 75 --rerun-fails 1`, enforcing statement coverage and the default repository checks), `go vet ./...`, and `gofmt -l .` before finishing a change.
 - Keep documentation in sync: when a flag, action input/output, reporter, or exporter changes, update `main.go` help text, `action.yml`, `README.md`, and this file together.
 - Use Conventional Commits; release-please derives versions and the changelog from them. Mark breaking changes with `!` (for example `feat!:`).
 - Files use LF line endings.

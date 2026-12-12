@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/coverage"
 	"github.com/saintedlama/goship/v2/internal/tester"
 )
@@ -59,6 +60,9 @@ func (t *TerminalReporter) Report(data Data) error {
 func (t *TerminalReporter) render(data Data) string {
 	var b strings.Builder
 
+	if len(data.Checks) > 0 {
+		t.renderChecks(&b, data.Checks)
+	}
 	if data.Tests != nil {
 		t.renderTests(&b, data.Tests, data.Streamed, data.Slowest)
 	}
@@ -71,6 +75,23 @@ func (t *TerminalReporter) render(data Data) string {
 	t.renderFooter(&b, data)
 
 	return b.String()
+}
+
+func (t *TerminalReporter) renderChecks(b *strings.Builder, checks []check.Result) {
+	fmt.Fprintf(b, "%s\n", t.bold("Checks"))
+	for _, result := range checks {
+		icon := t.green("✓")
+		if !result.Passed {
+			icon = t.red("✗")
+		}
+		fmt.Fprintf(b, "  %s %s\n", icon, result.Name)
+		if !result.Passed && result.Output != "" {
+			for _, line := range strings.Split(strings.TrimSpace(result.Output), "\n") {
+				fmt.Fprintf(b, "      %s\n", line)
+			}
+		}
+	}
+	fmt.Fprintln(b)
 }
 
 func (t *TerminalReporter) renderTests(b *strings.Builder, results *tester.Results, streamed bool, slowest int) {
@@ -262,8 +283,9 @@ func coverageBar(pct float64, width int) string {
 
 func (t *TerminalReporter) renderFooter(b *strings.Builder, data Data) {
 	failed := data.Tests != nil && (data.Tests.HasFailures() || data.Tests.BuildError != "")
+	checksFailed := checksFailed(data.Checks)
 	_, gateOK := coverageGate(data)
-	if !failed && gateOK {
+	if !failed && !checksFailed && gateOK {
 		return
 	}
 	if b.Len() > 0 {
@@ -271,6 +293,9 @@ func (t *TerminalReporter) renderFooter(b *strings.Builder, data Data) {
 	}
 	if failed {
 		fmt.Fprintf(b, "%s\n", t.red(t.bold("Tests failed")))
+	}
+	if checksFailed {
+		fmt.Fprintf(b, "%s\n", t.red(t.bold("Checks failed")))
 	}
 	if !gateOK {
 		fmt.Fprintf(b, "%s\n", t.red(t.bold("Statement coverage below minimum")))

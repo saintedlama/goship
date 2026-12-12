@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/coverage"
 	"github.com/saintedlama/goship/v2/internal/tester"
 )
@@ -91,6 +92,10 @@ func buildGitHubMarkdown(data Data) string {
 
 	sb.WriteString(buildSummaryMarkdown(data))
 
+	if len(data.Checks) > 0 {
+		sb.WriteString("\n")
+		sb.WriteString(buildChecksMarkdown(data.Checks))
+	}
 	if data.Tests != nil {
 		sb.WriteString("\n")
 		sb.WriteString(buildTestMarkdown(data.Tests, data.Slowest))
@@ -113,6 +118,16 @@ func writeGitHubAnnotations(w io.Writer, data Data) {
 	if enabled, ok := coverageGate(data); enabled && !ok {
 		fmt.Fprintf(w, "::error title=❌ Statement coverage below minimum::%s\n",
 			escapeAnnotationData(fmt.Sprintf("Total statement coverage %.1f%% is below the required %.1f%%", data.Coverage.Total, data.MinCoverage)))
+	}
+	for _, result := range data.Checks {
+		if result.Passed {
+			continue
+		}
+		msg := result.Output
+		if msg == "" {
+			msg = fmt.Sprintf("%s check failed", result.Name)
+		}
+		fmt.Fprintf(w, "::error title=❌ %s check failed::%s\n", result.Name, escapeAnnotationData(msg))
 	}
 	if data.Tests == nil {
 		return
@@ -205,6 +220,17 @@ func buildSummaryMarkdown(data Data) string {
 	sb.WriteString("# 🚢 GoShip Summary\n\n")
 
 	var lines []string
+	if len(data.Checks) > 0 {
+		status := "PASS"
+		if checksFailed(data.Checks) {
+			status = "FAIL"
+		}
+		names := make([]string, len(data.Checks))
+		for i, result := range data.Checks {
+			names[i] = result.Name
+		}
+		lines = append(lines, fmt.Sprintf("🧹 **Checks:** %s — %s", status, strings.Join(names, ", ")))
+	}
 	if testResults != nil {
 		status := "PASS"
 		if testResults.Failed() > 0 || testResults.BuildError != "" {
@@ -231,6 +257,34 @@ func buildSummaryMarkdown(data Data) string {
 	}
 
 	return sb.String()
+}
+
+func buildChecksMarkdown(checks []check.Result) string {
+	var b strings.Builder
+	fmt.Fprintln(&b, "## 🧹 Checks")
+	fmt.Fprintln(&b)
+	fmt.Fprintln(&b, "| Check | Status |")
+	fmt.Fprintln(&b, "|-------|--------|")
+	for _, result := range checks {
+		status := "✅"
+		if !result.Passed {
+			status = "❌"
+		}
+		fmt.Fprintf(&b, "| `%s` | %s |\n", result.Name, status)
+	}
+	for _, result := range checks {
+		if result.Passed || result.Output == "" {
+			continue
+		}
+		fmt.Fprintln(&b)
+		fmt.Fprintf(&b, "### ❌ %s\n\n", result.Name)
+		fmt.Fprintln(&b, "```")
+		for _, line := range strings.Split(strings.TrimSpace(result.Output), "\n") {
+			fmt.Fprintln(&b, line)
+		}
+		fmt.Fprintln(&b, "```")
+	}
+	return b.String()
 }
 
 // buildTestMarkdown renders results as a Markdown string suitable for GitHub Step Summary.

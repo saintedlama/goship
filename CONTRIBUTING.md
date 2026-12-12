@@ -29,7 +29,7 @@ Thank you for your interest in contributing to goship! We welcome contributions 
 Run the same checks CI runs before opening a pull request:
 
 ```bash
-make test          # runs the tests with goship itself (min statement coverage 75, rerun-fails 1)
+make test          # runs the tests with goship itself (statement coverage 75, checks, rerun-fails 1)
 go vet ./...
 gofmt -l .
 ```

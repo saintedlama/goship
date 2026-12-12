@@ -121,6 +121,29 @@ func TestB(t *testing.T) {
 }
 `
 
+func TestRun_ChecksFail(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs gofmt")
+	}
+	dir := writeModule(t, map[string]string{
+		"go.mod": "module example.com/m\n\ngo 1.27.1\n",
+		"m.go":   "package m\n\nfunc  F() {}\n",
+	})
+
+	var buf bytes.Buffer
+	res, err := Run(Config{
+		WorkingDirectory: dir,
+		Checks:           []string{"gofmt"},
+		Reporter:         quietReporter(&buf),
+	})
+	require.NoError(t, err)
+	assert.False(t, res.Passed())
+	require.Len(t, res.Checks, 1)
+	assert.False(t, res.Checks[0].Passed)
+	assert.Contains(t, buf.String(), "Checks")
+	assert.Contains(t, buf.String(), "gofmt")
+}
+
 func TestRun_TestArgsNarrowExecution(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs go test")

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/coverage"
 	"github.com/saintedlama/goship/v2/internal/tester"
 )
@@ -17,6 +18,7 @@ import (
 type Data struct {
 	Tests    *tester.Results
 	Coverage *coverage.Results
+	Checks   []check.Result
 	Streamed bool     // true when a live TestFormatter already printed test progress
 	Exported []string // paths of exported report files written in this run
 
