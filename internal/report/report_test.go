@@ -145,6 +145,7 @@ func TestBuildCoverageMarkdown_Heading(t *testing.T) {
 
 func TestBuildCoverageMarkdown_PackageTable(t *testing.T) {
 	md := buildCoverageMarkdown(coverageResults(72.0), 0)
+	assert.Contains(t, md, "| Package | Coverage | % |")
 	assert.Contains(t, md, "`foo`")
 	assert.Contains(t, md, "`bar`")
 	assert.Contains(t, md, "90.0%")

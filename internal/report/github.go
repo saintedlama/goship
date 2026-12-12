@@ -142,13 +142,13 @@ func writeGitHubAnnotations(w io.Writer, data Data) {
 func githubStatus(action string) string {
 	switch action {
 	case "pass":
-		return "✅ PASS"
+		return "✅"
 	case "fail":
-		return "❌ FAIL"
+		return "❌"
 	case "skip":
-		return "⏭️ SKIP"
+		return "⏭️"
 	default:
-		return "❔ UNKNOWN"
+		return "❔"
 	}
 }
 
@@ -204,16 +204,17 @@ func buildSummaryMarkdown(data Data) string {
 	var sb strings.Builder
 	sb.WriteString("# 🚢 GoShip Summary\n\n")
 
+	var lines []string
 	if testResults != nil {
 		status := "PASS"
 		if testResults.Failed() > 0 || testResults.BuildError != "" {
 			status = "FAIL"
 		}
-		sb.WriteString(fmt.Sprintf("- 🧪 **Tests:** %s — %s\n", status, summaryCounts(testResults)))
+		lines = append(lines, fmt.Sprintf("🧪 **Tests:** %s — %s", status, summaryCounts(testResults)))
 	}
 
 	if coverageResults != nil {
-		line := fmt.Sprintf("- 📊 **Statement coverage:** %.1f%%", coverageResults.Total)
+		line := fmt.Sprintf("📊 **Statement coverage:** %.1f%%", coverageResults.Total)
 		if enabled, ok := coverageGate(data); enabled {
 			status := "passed"
 			if !ok {
@@ -221,7 +222,11 @@ func buildSummaryMarkdown(data Data) string {
 			}
 			line += fmt.Sprintf(" (minimum %.0f%% statements: %s)", data.MinCoverage, status)
 		}
-		sb.WriteString(line)
+		lines = append(lines, line)
+	}
+
+	if len(lines) > 0 {
+		sb.WriteString(strings.Join(lines, "<br>\n"))
 		sb.WriteString("\n")
 	}
 
@@ -354,10 +359,10 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 			return entries[i].short < entries[j].short
 		})
 
-		fmt.Fprintln(&b, "| Package | Coverage |")
-		fmt.Fprintln(&b, "|---------|----------|")
+		fmt.Fprintln(&b, "| Package | Coverage | % |")
+		fmt.Fprintln(&b, "|---------|----------|-------|")
 		for _, e := range entries {
-			fmt.Fprintf(&b, "| `%s` | %s %.1f%% |\n",
+			fmt.Fprintf(&b, "| `%s` | %s | %.1f%% |\n",
 				e.short, githubCoverageBar(e.pkg.Percent, 10), e.pkg.Percent)
 		}
 		fmt.Fprintln(&b)

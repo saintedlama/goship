@@ -148,7 +148,7 @@ func TestGitHubMarkdown_SlowestFlakyAndGate(t *testing.T) {
 		"### 🐢 Slowest Tests",
 		"| 1.500s | `TestSlow` | `pkg` |",
 		"4 total, 4 passed, 0 failed, 0 skipped, 1 flaky",
-		"- 📊 **Statement coverage:** 70.0% (minimum 80% statements: failed)",
+		"📊 **Statement coverage:** 70.0% (minimum 80% statements: failed)",
 		"minimum 80.0% statements: failed (70.0% measured)",
 	} {
 		if !strings.Contains(md, want) {
