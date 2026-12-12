@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/saintedlama/goship/internal/coverage"
+	"github.com/saintedlama/goship/v2/internal/coverage"
 )
 
 // CloverExporter writes coverage results in Clover XML format.

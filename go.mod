@@ -1,4 +1,4 @@
-module github.com/saintedlama/goship
+module github.com/saintedlama/goship/v2
 
 go 1.27.1
 

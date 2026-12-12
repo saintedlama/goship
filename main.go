@@ -10,9 +10,9 @@ import (
 
 	"github.com/alecthomas/kong"
 
-	"github.com/saintedlama/goship/internal/action"
-	"github.com/saintedlama/goship/internal/export"
-	"github.com/saintedlama/goship/internal/report"
+	"github.com/saintedlama/goship/v2/internal/action"
+	"github.com/saintedlama/goship/v2/internal/export"
+	"github.com/saintedlama/goship/v2/internal/report"
 )
 
 var (

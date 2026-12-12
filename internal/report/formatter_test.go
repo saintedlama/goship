@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/saintedlama/goship/internal/tester"
+	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
 func TestSelectFormatter_AutoDetection(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/saintedlama/goship/internal/coverage"
+	"github.com/saintedlama/goship/v2/internal/coverage"
 )
 
 // LCOVExporter writes coverage results in LCOV tracefile format.

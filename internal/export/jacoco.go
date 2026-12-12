@@ -6,7 +6,7 @@ import (
 	"path"
 	"sort"
 
-	"github.com/saintedlama/goship/internal/coverage"
+	"github.com/saintedlama/goship/v2/internal/coverage"
 )
 
 const jacocoHeader = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n" +
