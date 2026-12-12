@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/saintedlama/goship/compare/v2.2.0...v2.3.0) (2026-12-12)
+
+
+### Features
+
+* add coverage ignore patterns ([#17](https://github.com/saintedlama/goship/issues/17)) ([4810bd8](https://github.com/saintedlama/goship/commit/4810bd80961ecabc9ff954dbcc51e931883e512b))
+
 ## [2.2.0](https://github.com/saintedlama/goship/compare/v2.1.0...v2.2.0) (2026-12-12)
 
 
