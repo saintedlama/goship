@@ -10,7 +10,7 @@ GoShip is deliberately scoped to **test execution and statement coverage**. Lint
 - Statement coverage gate (`--min-coverage`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
 - End-of-run reporters chosen from environment capabilities: `terminal` (fallback), `github` (step summary, annotations), `gitlab` (collapsible log sections and a `Total statement coverage: N%` line).
 - File exporters: `junit`, `opentest`, `ctrf`, `tap`, `cobertura`, `lcov`, `coverprofile`, `jacoco`, `clover`. Default: `junit,cobertura,lcov` into `reports/`.
-- Output style: no emojis, aligned columns, summaries always print `total, passed, failed, skipped`.
+- Output style: no emojis in terminal and GitLab output; GitHub summaries and live groups use emoji for status clarity. Aligned columns, summaries always print `total, passed, failed, skipped`.
 
 ## Layout
 

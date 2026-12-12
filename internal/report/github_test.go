@@ -32,12 +32,12 @@ func TestGitHubReporter_WritesSummaryFileAndAnnotations(t *testing.T) {
 	summaryBytes, err := os.ReadFile(summaryFile)
 	require.NoError(t, err)
 	summary := string(summaryBytes)
-	assert.Contains(t, summary, "# Summary")
-	assert.Contains(t, summary, "## Tests")
-	assert.Contains(t, summary, "## Statement Coverage")
+	assert.Contains(t, summary, "# 🚢 GoShip Summary")
+	assert.Contains(t, summary, "## ❌ Tests")
+	assert.Contains(t, summary, "## 📊 Statement Coverage")
 
 	annotations := out.String()
-	assert.Contains(t, annotations, "::error title=example.com/foo TestBad::")
+	assert.Contains(t, annotations, "::error title=❌ example.com/foo TestBad::")
 }
 
 func TestGitHubReporter_WritesToOutWhenSummaryPathEmpty(t *testing.T) {
@@ -46,6 +46,6 @@ func TestGitHubReporter_WritesToOutWhenSummaryPathEmpty(t *testing.T) {
 
 	err := rep.Report(Data{Tests: singlePassResult()})
 	require.NoError(t, err)
-	assert.Contains(t, out.String(), "## Tests")
+	assert.Contains(t, out.String(), "## ✅ Tests")
 	assert.NotContains(t, out.String(), "::error")
 }

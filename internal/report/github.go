@@ -98,13 +98,19 @@ func buildGitHubMarkdown(data Data) string {
 		sb.WriteString("\n")
 		sb.WriteString(buildCoverageMarkdown(data.Coverage, data.MinCoverage))
 	}
+	if len(data.Exported) > 0 {
+		sb.WriteString("\n## 📦 Reports\n\n")
+		for _, report := range data.Exported {
+			fmt.Fprintf(&sb, "- `%s`\n", report)
+		}
+	}
 
 	return sb.String()
 }
 
 func writeGitHubAnnotations(w io.Writer, data Data) {
 	if enabled, ok := coverageGate(data); enabled && !ok {
-		fmt.Fprintf(w, "::error title=Statement coverage below minimum::%s\n",
+		fmt.Fprintf(w, "::error title=❌ Statement coverage below minimum::%s\n",
 			escapeAnnotationData(fmt.Sprintf("Total statement coverage %.1f%% is below the required %.1f%%", data.Coverage.Total, data.MinCoverage)))
 	}
 	if data.Tests == nil {
@@ -112,11 +118,11 @@ func writeGitHubAnnotations(w io.Writer, data Data) {
 	}
 	for _, ft := range data.Tests.FlakyTests() {
 		title := fmt.Sprintf("%s %s", ft.Package, ft.Case.Name)
-		fmt.Fprintf(w, "::warning title=%s::%s\n", escapeAnnotationProp("Flaky test "+title),
+		fmt.Fprintf(w, "::warning title=%s::%s\n", escapeAnnotationProp("⚠️ Flaky test "+title),
 			escapeAnnotationData(fmt.Sprintf("Test %s failed initially but %s", ft.Case.Name, flakyDescription(ft))))
 	}
 	if data.Tests.BuildError != "" {
-		fmt.Fprintf(w, "::error title=go test build failed::%s\n", escapeAnnotationData(data.Tests.BuildError))
+		fmt.Fprintf(w, "::error title=❌ go test build failed::%s\n", escapeAnnotationData(data.Tests.BuildError))
 	}
 	for _, pkg := range data.Tests.Packages {
 		for _, tc := range pkg.Cases {
@@ -126,10 +132,45 @@ func writeGitHubAnnotations(w io.Writer, data Data) {
 					msg = fmt.Sprintf("Test %s failed", tc.Name)
 				}
 				title := fmt.Sprintf("%s %s", pkg.Name, tc.Name)
-				fmt.Fprintf(w, "::error title=%s::%s\n", escapeAnnotationProp(title), escapeAnnotationData(msg))
+				fmt.Fprintf(w, "::error title=❌ %s::%s\n", escapeAnnotationProp(title), escapeAnnotationData(msg))
 			}
 		}
 	}
+}
+
+func githubStatus(action string) string {
+	switch action {
+	case "pass":
+		return "✅ PASS"
+	case "fail":
+		return "❌ FAIL"
+	case "skip":
+		return "⏭️ SKIP"
+	default:
+		return "❔ UNKNOWN"
+	}
+}
+
+func githubCoverageEmoji(pct float64) string {
+	switch {
+	case pct >= 80:
+		return "🟢"
+	case pct >= 60:
+		return "🟡"
+	default:
+		return "🔴"
+	}
+}
+
+func githubGateText(d Data) string {
+	enabled, ok := coverageGate(d)
+	if !enabled {
+		return gateText(d)
+	}
+	if ok {
+		return "✅ " + gateText(d)
+	}
+	return "❌ " + gateText(d)
 }
 
 func escapeAnnotationData(s string) string {
@@ -151,22 +192,23 @@ func escapeAnnotationProp(s string) string {
 func buildSummaryMarkdown(data Data) string {
 	testResults, coverageResults := data.Tests, data.Coverage
 	var sb strings.Builder
-	sb.WriteString("# Summary\n\n")
+	sb.WriteString("# 🚢 GoShip Summary\n\n")
 
 	if testResults != nil {
-		status := "PASS"
+		status := "✅ PASS"
 		if testResults.Failed() > 0 || testResults.BuildError != "" {
-			status = "FAIL"
+			status = "❌ FAIL"
 		}
-		sb.WriteString(fmt.Sprintf("- **Tests:** %s (%s)\n", status, summaryCounts(testResults)))
+		sb.WriteString(fmt.Sprintf("- 🧪 **Tests:** %s — %s\n", status, summaryCounts(testResults)))
 	}
 
 	if coverageResults != nil {
-		line := fmt.Sprintf("- **Statement coverage:** %.0f%%", coverageResults.Total)
+		line := fmt.Sprintf("- 📊 **Statement coverage:** %s %.1f%% `%s`",
+			githubCoverageEmoji(coverageResults.Total), coverageResults.Total, coverageBar(coverageResults.Total, 12))
 		if enabled, ok := coverageGate(data); enabled {
-			status := "PASS"
+			status := "✅"
 			if !ok {
-				status = "FAIL"
+				status = "❌"
 			}
 			line += fmt.Sprintf(" (minimum %.0f%% statements: %s)", data.MinCoverage, status)
 		}
@@ -187,7 +229,11 @@ func buildTestMarkdown(results *tester.Results, slowest int) string {
 	}
 	_, prefix := commonRoot(pkgNames)
 
-	fmt.Fprintln(&b, "## Tests")
+	testStatus := "✅"
+	if results.Failed() > 0 || results.BuildError != "" {
+		testStatus = "❌"
+	}
+	fmt.Fprintf(&b, "## %s Tests\n", testStatus)
 	fmt.Fprintln(&b)
 
 	// Per-package table.
@@ -198,7 +244,7 @@ func buildTestMarkdown(results *tester.Results, slowest int) string {
 			p, f, s := packageCounts(pkg)
 			counts := formatCounts(p, f, s)
 			short := stripPrefix(pkg.Name, prefix)
-			fmt.Fprintf(&b, "| %s | %.3fs | %s | `%s` |\n", actionLabel(pkg.Action), pkg.Elapsed, counts, short)
+			fmt.Fprintf(&b, "| %s | %.3fs | %s | `%s` |\n", githubStatus(pkg.Action), pkg.Elapsed, counts, short)
 		}
 	}
 
@@ -214,7 +260,7 @@ func buildTestMarkdown(results *tester.Results, slowest int) string {
 
 	if len(failedCases) > 0 {
 		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, "### Failed Tests")
+		fmt.Fprintln(&b, "### 💥 Failed Tests")
 		for _, fc := range failedCases {
 			fmt.Fprintln(&b)
 			fmt.Fprintf(&b, "#### `%s` (%.3fs)\n", fc.tc.Name, fc.tc.Elapsed)
@@ -232,7 +278,7 @@ func buildTestMarkdown(results *tester.Results, slowest int) string {
 
 	if results.BuildError != "" {
 		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, "### Build Output")
+		fmt.Fprintln(&b, "### 🛠️ Build Output")
 		fmt.Fprintln(&b)
 		fmt.Fprintln(&b, "```")
 		fmt.Fprintln(&b, results.BuildError)
@@ -241,16 +287,16 @@ func buildTestMarkdown(results *tester.Results, slowest int) string {
 
 	if flaky := results.FlakyTests(); len(flaky) > 0 {
 		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, "### Flaky Tests")
+		fmt.Fprintln(&b, "### ⚠️ Flaky Tests")
 		fmt.Fprintln(&b)
 		for _, ft := range flaky {
-			fmt.Fprintf(&b, "- `%s` (`%s`) %s\n", ft.Case.Name, stripPrefix(ft.Package, prefix), flakyDescription(ft))
+			fmt.Fprintf(&b, "- ⚠️ `%s` (`%s`) %s\n", ft.Case.Name, stripPrefix(ft.Package, prefix), flakyDescription(ft))
 		}
 	}
 
 	if slow := results.Slowest(slowest); len(slow) > 0 {
 		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, "### Slowest Tests")
+		fmt.Fprintln(&b, "### 🐢 Slowest Tests")
 		fmt.Fprintln(&b)
 		fmt.Fprintln(&b, "| Duration | Test | Package |")
 		fmt.Fprintln(&b, "|----------|------|---------|")
@@ -261,12 +307,16 @@ func buildTestMarkdown(results *tester.Results, slowest int) string {
 	}
 
 	fmt.Fprintln(&b)
-	fmt.Fprintln(&b, "### Summary")
+	fmt.Fprintln(&b, "### 📋 Test Summary")
 	fmt.Fprintln(&b)
 	if results.BuildError != "" {
-		fmt.Fprintln(&b, "build failed")
+		fmt.Fprintln(&b, "❌ build failed")
 	} else {
-		fmt.Fprintln(&b, summaryCounts(results))
+		status := "✅"
+		if results.HasFailures() {
+			status = "❌"
+		}
+		fmt.Fprintf(&b, "%s %s\n", status, summaryCounts(results))
 	}
 
 	return b.String()
@@ -287,7 +337,7 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 	}
 	_, prefix := commonRoot(pkgNames)
 
-	fmt.Fprintln(&b, "## Statement Coverage")
+	fmt.Fprintln(&b, "## 📊 Statement Coverage")
 	fmt.Fprintln(&b)
 
 	if len(results.Packages) > 0 {
@@ -303,20 +353,22 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 			return entries[i].short < entries[j].short
 		})
 
-		fmt.Fprintln(&b, "| Package | Statements |")
-		fmt.Fprintln(&b, "|---------|------------|")
+		fmt.Fprintln(&b, "| Package | Coverage |")
+		fmt.Fprintln(&b, "|---------|----------|")
 		for _, e := range entries {
-			fmt.Fprintf(&b, "| `%s` | %.1f%% |\n", e.short, e.pkg.Percent)
+			fmt.Fprintf(&b, "| `%s` | %s `%s` %.1f%% |\n",
+				e.short, githubCoverageEmoji(e.pkg.Percent), coverageBar(e.pkg.Percent, 12), e.pkg.Percent)
 		}
 		fmt.Fprintln(&b)
 	}
 
-	fmt.Fprintln(&b, "### Summary")
+	fmt.Fprintln(&b, "### 📊 Coverage Summary")
 	fmt.Fprintln(&b)
-	fmt.Fprintf(&b, "%d package(s), %.1f%% statements\n", len(results.Packages), results.Total)
+	fmt.Fprintf(&b, "%d package(s), %s `%s` %.1f%% statements\n",
+		len(results.Packages), githubCoverageEmoji(results.Total), coverageBar(results.Total, 12), results.Total)
 	if enabled, _ := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
 		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, gateText(Data{Coverage: results, MinCoverage: minCoverage}))
+		fmt.Fprintln(&b, githubGateText(Data{Coverage: results, MinCoverage: minCoverage}))
 	}
 	fmt.Fprintln(&b)
 

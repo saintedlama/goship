@@ -103,7 +103,7 @@ jobs:
         uses: saintedlama/goship@v2
 ```
 
-**2. Push and open the run** (about 1 minute). The job log shows live per-package results, and the run's **Summary** page shows the Tests and Statement Coverage tables. Failed tests appear as error annotations with their output.
+**2. Push and open the run** (about 1 minute). The job log shows live per-package results, and the run's **Summary** page shows the Tests and Statement Coverage tables with status emoji and per-package coverage bars. Failed tests appear as error annotations with their output.
 
 **3. Add a quality gate** (about 1 minute). Fail the build below 70% statement coverage and retry failed tests once to catch flaky ones:
 
@@ -193,7 +193,7 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 - **Statement coverage gate:** `--min-coverage` fails the run below a threshold.
 - **Flaky detection:** `--rerun-fails` retries failed tests and reports the ones that recover.
 - **Slowest tests:** `--slowest` lists where your test time goes (default 5).
-- **CI integration:** GitHub step summary, error and warning annotations, and action outputs; GitLab collapsible sections and a statement coverage line.
+- **CI integration:** GitHub step summary with status emoji, per-package coverage bars, error and warning annotations, and action outputs; GitLab collapsible sections and a statement coverage line.
 - **Nine export formats:** JUnit, Open Test Reporting, CTRF, TAP, Cobertura, LCOV, Go coverprofile, JaCoCo, Clover.
 - **Extensible reporters:** CI reporters are registered by capability, so new platforms are a small, isolated addition.
 

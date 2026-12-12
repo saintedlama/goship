@@ -324,7 +324,7 @@ func (f *githubFormatter) OnEvent(ev tester.Event) {
 	case "pass", "skip":
 		short := shortPackage(ev.Package, f.modulePath)
 		counts := formatCounts(pc.passed, pc.failed, pc.skipped)
-		fmt.Fprintf(f.out, "::group::%s %s (%s, %.3fs)\n", actionLabel(ev.Action), short, counts, ev.Elapsed)
+		fmt.Fprintf(f.out, "::group::%s %s (%s, %.3fs)\n", githubStatus(ev.Action), short, counts, ev.Elapsed)
 		for _, line := range pc.output {
 			fmt.Fprint(f.out, line)
 		}
@@ -332,7 +332,7 @@ func (f *githubFormatter) OnEvent(ev tester.Event) {
 	case "fail":
 		short := shortPackage(ev.Package, f.modulePath)
 		counts := formatCounts(pc.passed, pc.failed, pc.skipped)
-		fmt.Fprintf(f.out, "%s %s (%s, %.3fs)\n", actionLabel(ev.Action), short, counts, ev.Elapsed)
+		fmt.Fprintf(f.out, "%s %s (%s, %.3fs)\n", githubStatus(ev.Action), short, counts, ev.Elapsed)
 		for _, line := range pc.output {
 			fmt.Fprint(f.out, line)
 		}

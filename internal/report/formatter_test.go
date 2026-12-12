@@ -114,7 +114,7 @@ func TestGitHubFormatter_GroupsPassAndExpandsFail(t *testing.T) {
 	fmtr.Done()
 
 	got := out.String()
-	assert.Contains(t, got, "::group::PASS ok (1 passed, 0.002s)\nok log\n::endgroup::\n")
-	assert.Contains(t, got, "FAIL bad (1 failed, 0.004s)\nfail log\n")
-	assert.NotContains(t, got, "::group::FAIL bad")
+	assert.Contains(t, got, "::group::✅ PASS ok (1 passed, 0.002s)\nok log\n::endgroup::\n")
+	assert.Contains(t, got, "❌ FAIL bad (1 failed, 0.004s)\nfail log\n")
+	assert.NotContains(t, got, "::group::❌ FAIL bad")
 }

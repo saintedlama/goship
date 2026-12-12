@@ -268,19 +268,6 @@ func styledActionIcon(color bool, action string) string {
 	}
 }
 
-func actionLabel(action string) string {
-	switch action {
-	case "pass":
-		return "PASS"
-	case "fail":
-		return "FAIL"
-	case "skip":
-		return "SKIP"
-	default:
-		return "?"
-	}
-}
-
 // commonRoot finds the longest common slash-delimited prefix shared by all
 // package names and returns a human-readable label (e.g. "github.com/foo/bar")
 // and the raw prefix string to strip from each name (including trailing slash).

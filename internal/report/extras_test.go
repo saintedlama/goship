@@ -126,13 +126,13 @@ func TestGitHubMarkdown_SlowestFlakyAndGate(t *testing.T) {
 		MinCoverage: 80,
 	})
 	for _, want := range []string{
-		"### Flaky Tests",
-		"- `TestFlaky` (`pkg`) passed on attempt 2",
-		"### Slowest Tests",
+		"### ⚠️ Flaky Tests",
+		"- ⚠️ `TestFlaky` (`pkg`) passed on attempt 2",
+		"### 🐢 Slowest Tests",
 		"| 1.500s | `TestSlow` | `pkg` |",
 		"4 total, 4 passed, 0 failed, 0 skipped, 1 flaky",
-		"- **Statement coverage:** 70% (minimum 80% statements: FAIL)",
-		"minimum 80.0% statements: failed (70.0% measured)",
+		"- 📊 **Statement coverage:** 🟡 70.0% `████████░░░░` (minimum 80% statements: ❌)",
+		"❌ minimum 80.0% statements: failed (70.0% measured)",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown missing %q:\n%s", want, md)
@@ -147,10 +147,10 @@ func TestGitHubAnnotations_FlakyAndGate(t *testing.T) {
 	var buf bytes.Buffer
 	writeGitHubAnnotations(&buf, Data{Tests: rerunResults(), Coverage: covResults(70), MinCoverage: 80})
 	out := buf.String()
-	if !strings.Contains(out, "::warning title=Flaky test example.com/m/pkg TestFlaky::") {
+	if !strings.Contains(out, "::warning title=⚠️ Flaky test example.com/m/pkg TestFlaky::") {
 		t.Errorf("missing flaky warning:\n%s", out)
 	}
-	if !strings.Contains(out, "::error title=Statement coverage below minimum::Total statement coverage 70.0%25 is below the required 80.0%25") {
+	if !strings.Contains(out, "::error title=❌ Statement coverage below minimum::Total statement coverage 70.0%25 is below the required 80.0%25") {
 		t.Errorf("missing gate error:\n%s", out)
 	}
 }
