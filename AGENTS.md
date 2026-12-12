@@ -9,9 +9,9 @@ GoShip is scoped to **test execution, statement coverage, and repository hygiene
 - Runs `go test -json` (default package pattern `./...`), streams live output, and ends with Checks, Tests, and Statement Coverage sections (header, details, summary). Coverage rows include covered/total statement counts.
 - Repository checks (`--checks`, default `gofmt,vet,tidy`; `--checks none` or `--no-checks` disables): formatting, vet, and module tidiness.
 - Statement coverage gate (`--min-coverage`), package coverage exclusions (`--coverage-ignore`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
-- End-of-run reporters chosen from environment capabilities: `terminal` (fallback), `github` (step summary, annotations), `gitlab` (collapsible log sections and a `Total statement coverage: N%` line).
+- End-of-run reporters chosen from environment capabilities: `terminal` (fallback), `github` (step summary, annotations, compact log summary), `gitlab` (collapsible log sections and a `Total statement coverage: N%` line).
 - File exporters: `junit`, `opentest`, `ctrf`, `tap`, `cobertura`, `lcov`, `coverprofile`, `jacoco`, `clover`. Default: `junit,cobertura,lcov` into `reports/`.
-- Output style: no emojis in terminal and GitLab output; GitHub summaries and live groups use emoji for status clarity. Aligned columns, summaries always print `total, passed, failed, skipped`.
+- Output style: no emojis in terminal and GitLab output; GitHub summaries, package lines, and failure groups use emoji for status clarity. Aligned columns, summaries always print `total, passed, failed, skipped`.
 
 ## Layout
 
@@ -26,6 +26,7 @@ GoShip is scoped to **test execution, statement coverage, and repository hygiene
 | `internal/report` | Live formatters and end-of-run reporters (terminal, github, gitlab) selected through a registry |
 | `internal/export` | File exporters |
 | `.github/workflows` | `ci.yml` (dogfoods the action with `uses: ./`), `release.yml` (release-please, cross-platform binaries, checksums, floating major tag) |
+| `scripts/run-action.sh` | Composite action runner (downloads or builds the binary, forwards inputs, execs GoShip) |
 
 ## Usage
 

@@ -58,6 +58,46 @@ type pkgCounts struct {
 	failed  int
 	skipped int
 	output  []string
+
+	testOutput  map[string][]string
+	failedTests []string
+	failedSeen  map[string]bool
+}
+
+func (p *pkgCounts) recordOutput(ev tester.Event) {
+	if ev.Output == "" {
+		return
+	}
+	if ev.Test == "" {
+		p.output = append(p.output, ev.Output)
+		return
+	}
+	if p.testOutput == nil {
+		p.testOutput = make(map[string][]string)
+	}
+	p.testOutput[ev.Test] = append(p.testOutput[ev.Test], ev.Output)
+}
+
+func (p *pkgCounts) recordFailure(name string) {
+	if name == "" {
+		return
+	}
+	if p.failedSeen == nil {
+		p.failedSeen = make(map[string]bool)
+	}
+	if p.failedSeen[name] {
+		return
+	}
+	p.failedSeen[name] = true
+	p.failedTests = append(p.failedTests, name)
+}
+
+func (p *pkgCounts) failureOutput() []string {
+	out := append([]string{}, p.output...)
+	for _, name := range p.failedTests {
+		out = append(out, p.testOutput[name]...)
+	}
+	return out
 }
 
 // quietFormatter suppresses live output so only the end-of-run Reporter writes.
@@ -274,7 +314,8 @@ func (f *dotsFormatter) Done() {
 	}
 }
 
-// githubFormatter emits collapsible ::group:: blocks per package for GitHub Actions logs.
+// githubFormatter prints one compact line per package and expands failed
+// packages into collapsible ::group:: blocks for GitHub Actions logs.
 type githubFormatter struct {
 	out        io.Writer
 	modulePath string
@@ -303,8 +344,8 @@ func (f *githubFormatter) OnEvent(ev tester.Event) {
 		f.pkgs[ev.Package] = pc
 	}
 
-	if ev.Action == "output" && ev.Output != "" {
-		pc.output = append(pc.output, ev.Output)
+	if ev.Action == "output" {
+		pc.recordOutput(ev)
 		return
 	}
 
@@ -314,28 +355,31 @@ func (f *githubFormatter) OnEvent(ev tester.Event) {
 			pc.passed++
 		case "fail":
 			pc.failed++
+			pc.recordFailure(ev.Test)
 		case "skip":
 			pc.skipped++
 		}
 		return
 	}
 
+	short := shortPackage(ev.Package, f.modulePath)
+	counts := formatCounts(pc.passed, pc.failed, pc.skipped)
+	line := fmt.Sprintf("%s %s (%s, %.3fs)\n", githubStatus(ev.Action), short, counts, ev.Elapsed)
+
 	switch ev.Action {
 	case "pass", "skip":
-		short := shortPackage(ev.Package, f.modulePath)
-		counts := formatCounts(pc.passed, pc.failed, pc.skipped)
-		fmt.Fprintf(f.out, "::group::%s %s (%s, %.3fs)\n", githubStatus(ev.Action), short, counts, ev.Elapsed)
-		for _, line := range pc.output {
+		fmt.Fprint(f.out, line)
+	case "fail":
+		output := pc.failureOutput()
+		if len(output) == 0 {
 			fmt.Fprint(f.out, line)
+			return
+		}
+		fmt.Fprintf(f.out, "::group::%s", line)
+		for _, out := range output {
+			fmt.Fprint(f.out, out)
 		}
 		fmt.Fprintln(f.out, "::endgroup::")
-	case "fail":
-		short := shortPackage(ev.Package, f.modulePath)
-		counts := formatCounts(pc.passed, pc.failed, pc.skipped)
-		fmt.Fprintf(f.out, "%s %s (%s, %.3fs)\n", githubStatus(ev.Action), short, counts, ev.Elapsed)
-		for _, line := range pc.output {
-			fmt.Fprint(f.out, line)
-		}
 	}
 }
 

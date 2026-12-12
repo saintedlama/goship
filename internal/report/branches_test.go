@@ -117,24 +117,25 @@ func TestDotsFormatter_NoEventsAndCompleteLine(t *testing.T) {
 
 func TestGitHubFormatter_OutputsGroups(t *testing.T) {
 	var buf bytes.Buffer
-	env := Env{Out: &buf, Getenv: func(string) string { return "" }}
+	env := Env{Out: &buf, ModulePath: "example.com/m", Getenv: func(string) string { return "" }}
 	f := newGitHubFormatter(env)
 	assert.True(t, f.Streamed())
 
-	f.OnEvent(tester.Event{Package: "example.com/m/pkg", Action: "output", Output: "line\n"})
+	f.OnEvent(tester.Event{Package: "example.com/m/pkg", Action: "output", Output: "passing noise\n"})
 	f.OnEvent(tester.Event{Package: "example.com/m/pkg", Test: "TestA", Action: "pass"})
 	f.OnEvent(tester.Event{Package: "example.com/m/pkg", Action: "pass", Elapsed: 0.1})
 	f.OnEvent(tester.Event{Package: "example.com/m/skip", Action: "skip", Elapsed: 0.1})
+	f.OnEvent(tester.Event{Package: "example.com/m/fail", Test: "TestB", Action: "output", Output: "failure output\n"})
 	f.OnEvent(tester.Event{Package: "example.com/m/fail", Test: "TestB", Action: "fail"})
 	f.OnEvent(tester.Event{Package: "example.com/m/fail", Action: "fail", Elapsed: 0.1})
 	f.OnEvent(tester.Event{Package: "example.com/m/fail", Action: "start"})
 	f.Done()
 
 	out := buf.String()
-	assert.Contains(t, out, "::group::")
-	assert.Contains(t, out, "::endgroup::")
-	assert.Contains(t, out, "line")
-	assert.Contains(t, out, "fail")
+	assert.Contains(t, out, githubStatus("pass")+" pkg (1 passed, 0.100s)\n")
+	assert.Contains(t, out, githubStatus("skip")+" skip ("+formatCounts(0, 0, 0)+", 0.100s)\n")
+	assert.Contains(t, out, "::group::"+githubStatus("fail")+" fail (1 failed, 0.100s)\nfailure output\n::endgroup::\n")
+	assert.NotContains(t, out, "passing noise")
 }
 
 func TestGitHubStatusAndIcons(t *testing.T) {
