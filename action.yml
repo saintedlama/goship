@@ -11,49 +11,49 @@ inputs:
     required: false
     default: '.'
   coverage:
-    description: 'Collect and report statement coverage'
+    description: 'Collect and report statement coverage (GoShip default: true)'
     required: false
-    default: 'true'
+    default: ''
   format:
-    description: 'Live test output format (auto, pkgname, testname, dots, github, quiet)'
+    description: 'Live test output format (auto, pkgname, testname, dots, github, quiet; GoShip default: auto)'
     required: false
-    default: 'auto'
+    default: ''
   reporter:
-    description: 'Stdout/CI reporter (auto, terminal, github, gitlab)'
+    description: 'Stdout/CI reporter (auto, terminal, github, gitlab; GoShip default: auto)'
     required: false
-    default: 'auto'
+    default: ''
   min-coverage:
-    description: 'Fail when total statement coverage is below this percentage (0 disables the gate)'
+    description: 'Fail when total statement coverage is below this percentage (0 disables the gate; GoShip default: 0)'
     required: false
-    default: '0'
+    default: ''
   coverage-ignore:
     description: 'Package patterns to exclude from coverage (comma-separated)'
     required: false
     default: ''
   rerun-fails:
-    description: 'Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables)'
+    description: 'Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables; GoShip default: 0)'
     required: false
-    default: '0'
+    default: ''
   slowest:
-    description: 'Number of slowest tests to list in the summary (0 disables)'
+    description: 'Number of slowest tests to list in the summary (0 disables; GoShip default: 5)'
     required: false
-    default: '5'
+    default: ''
   checks:
-    description: 'Repository checks (gofmt, vet, tidy; comma-separated; use none to disable)'
+    description: 'Repository checks (gofmt, vet, tidy; comma-separated; use none to disable; GoShip default: gofmt,vet,tidy)'
     required: false
-    default: 'gofmt,vet,tidy'
+    default: ''
   export:
-    description: 'File exporters (junit, opentest, ctrf, tap, cobertura, lcov, coverprofile, jacoco, clover, all, none)'
+    description: 'File exporters (junit, opentest, ctrf, tap, cobertura, lcov, coverprofile, jacoco, clover, all, none; GoShip default: junit,cobertura,lcov)'
     required: false
-    default: 'junit,cobertura,lcov'
+    default: ''
   export-dir:
-    description: 'Directory to write exported report files'
+    description: 'Directory to write exported report files (GoShip default: reports)'
     required: false
-    default: 'reports'
+    default: ''
   packages:
-    description: 'Package patterns to test (comma-separated; default ./...)'
+    description: 'Package patterns to test (comma-separated; GoShip default: ./...)'
     required: false
-    default: './...'
+    default: ''
   test-args:
     description: 'Extra go test arguments, one per line'
     required: false
@@ -125,17 +125,17 @@ runs:
       name: Run GoShip
       shell: bash
       env:
-        WORKING_DIRECTORY: ${{ inputs.working-directory }}
-        COVERAGE: ${{ inputs.coverage }}
-        GOSHIP_FORMAT: ${{ inputs.format }}
-        GOSHIP_REPORTER: ${{ inputs.reporter }}
-        GOSHIP_MIN_COVERAGE: ${{ inputs.min-coverage }}
-        GOSHIP_COVERAGE_IGNORE: ${{ inputs.coverage-ignore }}
-        GOSHIP_RERUN_FAILS: ${{ inputs.rerun-fails }}
-        GOSHIP_SLOWEST: ${{ inputs.slowest }}
-        GOSHIP_CHECKS: ${{ inputs.checks }}
-        GOSHIP_EXPORTS: ${{ inputs.export }}
-        GOSHIP_EXPORT_DIR: ${{ inputs.export-dir }}
+        INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        INPUT_COVERAGE: ${{ inputs.coverage }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_REPORTER: ${{ inputs.reporter }}
+        INPUT_MIN_COVERAGE: ${{ inputs.min-coverage }}
+        INPUT_COVERAGE_IGNORE: ${{ inputs.coverage-ignore }}
+        INPUT_RERUN_FAILS: ${{ inputs.rerun-fails }}
+        INPUT_SLOWEST: ${{ inputs.slowest }}
+        INPUT_CHECKS: ${{ inputs.checks }}
+        INPUT_EXPORT: ${{ inputs.export }}
+        INPUT_EXPORT_DIR: ${{ inputs.export-dir }}
         INPUT_PACKAGES: ${{ inputs.packages }}
         INPUT_TEST_ARGS: ${{ inputs.test-args }}
         ACTION_PATH: ${{ github.action_path }}

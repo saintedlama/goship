@@ -274,13 +274,25 @@ func (t *TerminalReporter) renderCoverage(b *strings.Builder, results *coverage.
 		fmt.Fprintf(b, "    %d package(s), %.1f%% statements\n", len(results.Packages), results.Total)
 	}
 	if enabled, ok := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
-		text := gateText(Data{Coverage: results, MinCoverage: minCoverage})
-		if ok {
-			text = t.green(text)
-		} else {
-			text = t.red(text)
+		if minCoverage > 0 {
+			text := gateText(Data{Coverage: results, MinCoverage: minCoverage})
+			if ok {
+				text = t.green(text)
+			} else {
+				text = t.red(text)
+			}
+			fmt.Fprintf(b, "    %s\n", text)
 		}
-		fmt.Fprintf(b, "    %s\n", text)
+		if len(results.PackageThresholds) > 0 {
+			if len(results.ThresholdFailures) == 0 {
+				fmt.Fprintf(b, "    %s\n", t.green("package thresholds: passed"))
+			} else {
+				fmt.Fprintf(b, "    %s\n", t.red("Package thresholds failed:"))
+				for _, failure := range results.ThresholdFailures {
+					fmt.Fprintf(b, "      %s\n", t.red(failure.Message()))
+				}
+			}
+		}
 	}
 }
 

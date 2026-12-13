@@ -65,10 +65,12 @@ func (f *FileCoverage) SortedLines() []int {
 
 // Results holds parsed coverage for all packages, files, and the overall total.
 type Results struct {
-	Packages   []*PackageCoverage
-	Files      []*FileCoverage
-	Total      float64 // statement-weighted percentage across all packages
-	RawProfile []byte  // raw `go test -coverprofile` content
+	Packages          []*PackageCoverage
+	Files             []*FileCoverage
+	Total             float64 // statement-weighted percentage across all packages
+	RawProfile        []byte  // raw `go test -coverprofile` content
+	PackageThresholds map[string]float64
+	ThresholdFailures []ThresholdFailure
 }
 
 // Run parses the coverage profile at profilePath and returns structured results.

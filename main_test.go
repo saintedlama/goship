@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -160,6 +161,10 @@ func TestCLI_Run_Validation(t *testing.T) {
 		{"min coverage negative", CLI{MinCoverage: -1}},
 		{"min coverage too high", CLI{MinCoverage: 101}},
 		{"min coverage without coverage", CLI{MinCoverage: 80, Coverage: false}},
+		{"package threshold without coverage", CLI{PackageThreshold: map[string]float64{"example.com/m": 90}}},
+		{"package threshold negative", CLI{Coverage: true, PackageThreshold: map[string]float64{"example.com/m": -1}}},
+		{"package threshold too high", CLI{Coverage: true, PackageThreshold: map[string]float64{"example.com/m": 101}}},
+		{"package threshold empty pattern", CLI{Coverage: true, PackageThreshold: map[string]float64{"": 90}}},
 		{"negative reruns", CLI{RerunFails: -1}},
 		{"negative slowest", CLI{Slowest: -1}},
 		{"bad checks", CLI{Checks: []string{"staticcheck"}}},
@@ -325,6 +330,38 @@ func TestCLI_Run_GitHubOutputWriteError(t *testing.T) {
 	}
 
 	require.Error(t, cli.Run())
+}
+
+func TestRun_ConfigPackageThresholds(t *testing.T) {
+	dir := t.TempDir()
+	orig, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.Chdir(orig) })
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/m\n\ngo 1.27.1\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "m.go"), []byte("package m\n\nfunc A() int { return 1 }\n\nfunc B() int { return 2 }\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "m_test.go"), []byte("package m\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { if A() != 1 { t.Fatal() } }\n"), 0o600))
+	t.Setenv("GITHUB_OUTPUT", "")
+
+	configPath := filepath.Join(dir, "goship.yaml")
+	writeConfig := func(threshold int) {
+		body := "coverage:\n  min: 0\n  packages:\n    example.com/m: " + strconv.Itoa(threshold) + "\n"
+		require.NoError(t, os.WriteFile(configPath, []byte(body), 0o600))
+	}
+	args := []string{"-C", dir, "--no-checks", "--min-coverage", "0", "--export", "none", "--reporter", "terminal", "--format", "quiet"}
+
+	writeConfig(50)
+	var stdout, stderr bytes.Buffer
+	code := run(args, &stdout, &stderr)
+	assert.Equal(t, 0, code, "stderr: %s", stderr.String())
+	assert.Contains(t, stdout.String(), "package thresholds: passed")
+
+	writeConfig(80)
+	stdout.Reset()
+	stderr.Reset()
+	code = run(args, &stdout, &stderr)
+	assert.Equal(t, 1, code)
+	assert.Contains(t, stdout.String(), "example.com/m:")
+	assert.Contains(t, stdout.String(), "< 80.0% minimum")
 }
 
 func TestNormalizePackages(t *testing.T) {

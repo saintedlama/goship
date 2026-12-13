@@ -211,6 +211,7 @@ Point your editor's coverage plugin at `reports/lcov.info`, or feed `reports/jun
 - **Repository checks:** `gofmt`, `go vet`, and `go mod tidy -diff` run by default; use `--checks` for a subset or `--no-checks` to disable.
 - **Statement Coverage section:** per-package bars, percentages, and covered/total statement counts, plus the total.
 - **Statement coverage gate:** `--min-coverage` fails the run below a threshold.
+- **Per-package thresholds:** `goship.yaml` or `--package-threshold` enforces stricter floors for important packages.
 - **Coverage ignore:** `--coverage-ignore` excludes packages from coverage while still running their tests.
 - **Flaky detection:** `--rerun-fails` retries failed tests and reports the ones that recover.
 - **Slowest tests:** `--slowest` lists where your test time goes (default 5).
@@ -256,6 +257,26 @@ When total statement coverage is below the threshold:
 - on GitHub, an error annotation is added to the run
 
 GoShip measures statement coverage across all tested packages. `--min-coverage` cannot be combined with `--no-coverage`.
+
+### Per-Package Coverage Thresholds
+
+Set stricter floors for important packages in `goship.yaml`:
+
+```yaml
+coverage:
+  min: 80
+  packages:
+    example.com/m/internal/report: 95
+    example.com/m/internal/action: 90
+```
+
+The same setting is available on the CLI:
+
+```bash
+goship --package-threshold 'example.com/m/internal/report=95' --package-threshold 'example.com/m/internal/action=90'
+```
+
+Package keys support the same patterns as `--coverage-ignore`. A threshold pattern that matches no covered package fails the gate, which catches typos and packages removed by `--coverage-ignore`. Package failures appear in the terminal, GitHub step summary, and GitHub annotations.
 
 ### Ignoring Packages
 
@@ -390,6 +411,31 @@ By default GoShip writes `junit`, `cobertura`, and `lcov` to `reports/`. Choose 
 
 ## ⚙️ Configuration Reference
 
+### `goship.yaml`
+
+GoShip reads `goship.yaml` (or `.goship.yaml`, `goship.yml`, `.goship.yml`) from the working directory (`-C` / `WORKING_DIRECTORY`) and the current directory. The working-directory file wins for duplicate keys. CLI flags override environment variables, which override the file.
+
+```yaml
+packages:
+  - ./...
+checks:
+  - gofmt
+  - vet
+  - tidy
+format: github
+rerun-fails: 1
+
+coverage:
+  min: 90
+  ignore:
+    - "*/mocks"
+  packages:
+    example.com/m/internal/report: 95
+    example.com/m/internal/action: 90
+```
+
+Top-level keys use flag names (`min-coverage`, `coverage-ignore`, and so on). Under `coverage`, GoShip accepts `min`, `packages`, `ignore`, and `enabled`. `coverage.packages` uses the same pattern matching as `--coverage-ignore`; a pattern that matches no package fails the gate. The GitHub Action reads the file from its `working-directory` automatically.
+
 ### Passing `go test` arguments
 
 Prefix a `go test` flag with `--gotest-`:
@@ -441,6 +487,7 @@ GoShip flags have matching environment variables, except `--verbose`, `--help`, 
 | `--[no-]coverage` | `COVERAGE` | `true` | Collect and report statement coverage |
 | `--min-coverage` | `GOSHIP_MIN_COVERAGE` | `0` | Fail below this total statement coverage percentage (`0` disables) |
 | `--coverage-ignore` | `GOSHIP_COVERAGE_IGNORE` | | Package patterns to exclude from coverage (repeatable or comma-separated) |
+| `--package-threshold` | `GOSHIP_PACKAGE_THRESHOLD` | | Minimum statement coverage per package pattern (repeatable `pkg=95`) |
 | `--rerun-fails` | `GOSHIP_RERUN_FAILS` | `0` | Re-run failed tests up to N times (`0` disables) |
 | `--slowest` | `GOSHIP_SLOWEST` | `5` | Number of slowest tests to list (`0` disables) |
 | `--checks` | `GOSHIP_CHECKS` | `gofmt,vet,tidy` | Repository checks: `gofmt`, `vet`, `tidy`, `none` |
@@ -463,18 +510,20 @@ Exit codes: `0` success, `1` test failures, failed checks, build errors, a misse
 | Input | Default | Description |
 |---|---|---|
 | `working-directory` | `.` | Working directory to run tests in |
-| `coverage` | `true` | Collect and report statement coverage |
-| `min-coverage` | `0` | Fail when total statement coverage is below this percentage (`0` disables) |
-| `coverage-ignore` | `""` | Package patterns to exclude from coverage (comma-separated) |
-| `rerun-fails` | `0` | Re-run failed tests up to N times; tests that then pass are reported as flaky (`0` disables) |
-| `slowest` | `5` | Number of slowest tests to list in the summary (`0` disables) |
-| `checks` | `gofmt,vet,tidy` | Repository checks (`gofmt`, `vet`, `tidy`; comma-separated; `none` disables) |
-| `format` | `auto` | Live output format (`auto`, `pkgname`, `testname`, `dots`, `github`, `quiet`) |
-| `reporter` | `auto` | End-of-run reporter (`auto`, `terminal`, `github`, `gitlab`) |
-| `export` | `junit,cobertura,lcov` | File exporters (see [Exported Reports](#-exported-reports)) |
-| `export-dir` | `reports` | Directory for exported report files |
-| `packages` | `./...` | Package patterns to test (comma-separated) |
-| `test-args` | `""` | Extra `go test` arguments, one per line |
+| `coverage` | GoShip default (`true`) | Collect and report statement coverage |
+| `min-coverage` | GoShip default (`0`) | Fail when total statement coverage is below this percentage (`0` disables) |
+| `coverage-ignore` | empty | Package patterns to exclude from coverage (comma-separated) |
+| `rerun-fails` | GoShip default (`0`) | Re-run failed tests up to N times; tests that then pass are reported as flaky (`0` disables) |
+| `slowest` | GoShip default (`5`) | Number of slowest tests to list in the summary (`0` disables) |
+| `checks` | GoShip default (`gofmt,vet,tidy`) | Repository checks (`gofmt`, `vet`, `tidy`; comma-separated; `none` disables) |
+| `format` | GoShip default (`auto`) | Live output format (`auto`, `pkgname`, `testname`, `dots`, `github`, `quiet`) |
+| `reporter` | GoShip default (`auto`) | End-of-run reporter (`auto`, `terminal`, `github`, `gitlab`) |
+| `export` | GoShip default (`junit,cobertura,lcov`) | File exporters (see [Exported Reports](#-exported-reports)) |
+| `export-dir` | GoShip default (`reports`) | Directory for exported report files |
+| `packages` | GoShip default (`./...`) | Package patterns to test (comma-separated) |
+| `test-args` | empty | Extra `go test` arguments, one per line |
+
+Empty action inputs fall through to `goship.yaml` and then GoShip's built-in defaults. The action also reads `goship.yaml` from `working-directory`.
 
 </details>
 

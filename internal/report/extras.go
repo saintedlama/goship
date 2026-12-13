@@ -8,13 +8,21 @@ import (
 	"github.com/saintedlama/goship/v2/internal/tester"
 )
 
-// coverageGate reports whether a minimum statement coverage threshold is
-// configured and, if so, whether the measured total satisfies it.
+// coverageGate reports whether a statement coverage threshold is configured
+// and, if so, whether the measured totals satisfy it.
 func coverageGate(d Data) (enabled, passed bool) {
-	if d.MinCoverage <= 0 || d.Coverage == nil {
+	if d.Coverage == nil {
 		return false, true
 	}
-	return true, d.Coverage.Total >= d.MinCoverage
+	enabled = d.MinCoverage > 0 || len(d.Coverage.PackageThresholds) > 0
+	passed = true
+	if d.MinCoverage > 0 && d.Coverage.Total < d.MinCoverage {
+		passed = false
+	}
+	if len(d.Coverage.ThresholdFailures) > 0 {
+		passed = false
+	}
+	return enabled, passed
 }
 
 // gateText describes the statement coverage gate outcome, e.g.

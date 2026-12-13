@@ -8,7 +8,7 @@ GoShip is scoped to **test execution, statement coverage, and repository hygiene
 
 - Runs `go test -json` (default package pattern `./...`), streams live output, and ends with Checks, Tests, and Statement Coverage sections (header, details, summary). Coverage rows include covered/total statement counts.
 - Repository checks (`--checks`, default `gofmt,vet,tidy`; `--checks none` or `--no-checks` disables): formatting, vet, and module tidiness.
-- Statement coverage gate (`--min-coverage`), package coverage exclusions (`--coverage-ignore`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
+- Statement coverage gate (`--min-coverage`), per-package thresholds (`--package-threshold` and `goship.yaml`), package coverage exclusions (`--coverage-ignore`), flaky-test reruns (`--rerun-fails`), and a slowest-tests list (`--slowest`, default 5).
 - End-of-run reporters chosen from environment capabilities: `terminal` (fallback), `github` (step summary, annotations, compact log summary), `gitlab` (collapsible log sections and a `Total statement coverage: N%` line).
 - File exporters: `junit`, `opentest`, `ctrf`, `tap`, `cobertura`, `lcov`, `coverprofile`, `jacoco`, `clover`. Default: `junit,cobertura,lcov` into `reports/`.
 - Output style: no emojis in terminal and GitLab output; GitHub summaries, package lines, and failure groups use emoji for status clarity. Aligned columns, summaries always print `total, passed, failed, skipped`.
@@ -20,6 +20,7 @@ GoShip is scoped to **test execution, statement coverage, and repository hygiene
 | `main.go` | Kong CLI definition, flag validation, wiring |
 | `action.yml` | Composite GitHub Action (downloads a checksummed release binary on tagged refs, otherwise builds from source with the runner's Go) |
 | `internal/action` | `Run` orchestration, statement coverage gate, checks, reruns, `$GITHUB_OUTPUT` writer |
+| `internal/config` | `goship.yaml` discovery and Kong configuration loader |
 | `internal/check` | `gofmt`, `go vet`, and `go mod tidy -diff` checks |
 | `internal/tester` | `go test -json` runner/parser, slowest tests, flaky rerun logic |
 | `internal/coverage` | Statement coverage profile parsing, per-package aggregation, and package exclusion |

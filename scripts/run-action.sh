@@ -80,33 +80,58 @@ if [[ "$downloaded" != "true" ]]; then
   )
 fi
 
-pkg_args=()
+args=()
+if [[ -n "${INPUT_WORKING_DIRECTORY:-}" ]]; then
+  args+=(-C "$INPUT_WORKING_DIRECTORY")
+fi
+if [[ -n "${INPUT_COVERAGE:-}" ]]; then
+  case "${INPUT_COVERAGE}" in
+    true|TRUE|True|1) args+=(--coverage) ;;
+    false|FALSE|False|0) args+=(--no-coverage) ;;
+    *) echo "::error::coverage must be true or false" >&2; exit 1 ;;
+  esac
+fi
+if [[ -n "${INPUT_FORMAT:-}" ]]; then
+  args+=(--format "$INPUT_FORMAT")
+fi
+if [[ -n "${INPUT_REPORTER:-}" ]]; then
+  args+=(--reporter "$INPUT_REPORTER")
+fi
+if [[ -n "${INPUT_MIN_COVERAGE:-}" ]]; then
+  args+=(--min-coverage "$INPUT_MIN_COVERAGE")
+fi
+if [[ -n "${INPUT_COVERAGE_IGNORE:-}" ]]; then
+  args+=(--coverage-ignore "$INPUT_COVERAGE_IGNORE")
+fi
+if [[ -n "${INPUT_RERUN_FAILS:-}" ]]; then
+  args+=(--rerun-fails "$INPUT_RERUN_FAILS")
+fi
+if [[ -n "${INPUT_SLOWEST:-}" ]]; then
+  args+=(--slowest "$INPUT_SLOWEST")
+fi
+if [[ -n "${INPUT_CHECKS:-}" ]]; then
+  args+=(--checks "$INPUT_CHECKS")
+fi
+if [[ -n "${INPUT_EXPORT:-}" ]]; then
+  args+=(--export "$INPUT_EXPORT")
+fi
+if [[ -n "${INPUT_EXPORT_DIR:-}" ]]; then
+  args+=(--export-dir "$INPUT_EXPORT_DIR")
+fi
 if [[ -n "${INPUT_PACKAGES:-}" ]]; then
   IFS=',' read -ra packages <<< "${INPUT_PACKAGES}"
   for pkg in "${packages[@]}"; do
     if [[ -n "$pkg" ]]; then
-      pkg_args+=(--packages "$pkg")
+      args+=(--packages "$pkg")
     fi
   done
 fi
-
-test_args=()
 if [[ -n "${INPUT_TEST_ARGS:-}" ]]; then
   while IFS= read -r line; do
     line="${line%$'\r'}"
     if [[ -n "$line" ]]; then
-      test_args+=("$line")
+      args+=("--gotest-arg=$line")
     fi
   done <<< "$INPUT_TEST_ARGS"
 fi
-
-cmd=("$bin")
-if (( ${#pkg_args[@]} )); then
-  cmd+=("${pkg_args[@]}")
-fi
-if (( ${#test_args[@]} )); then
-  for arg in "${test_args[@]}"; do
-    cmd+=("--gotest-arg=$arg")
-  done
-fi
-exec "${cmd[@]}"
+exec "$bin" "${args[@]}"

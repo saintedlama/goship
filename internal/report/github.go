@@ -131,11 +131,20 @@ func writeGitHubLogSummary(w io.Writer, data Data) error {
 	if data.Coverage != nil {
 		line := fmt.Sprintf("Coverage: %.1f%%", data.Coverage.Total)
 		if enabled, ok := coverageGate(data); enabled {
-			status := "passed"
-			if !ok {
-				status = "failed"
+			if data.MinCoverage > 0 {
+				status := "passed"
+				if !ok {
+					status = "failed"
+				}
+				line += fmt.Sprintf(" (min %.1f%%: %s)", data.MinCoverage, status)
 			}
-			line += fmt.Sprintf(" (min %.1f%%: %s)", data.MinCoverage, status)
+			if len(data.Coverage.PackageThresholds) > 0 {
+				status := "passed"
+				if len(data.Coverage.ThresholdFailures) > 0 {
+					status = "failed"
+				}
+				line += fmt.Sprintf(" (package thresholds: %s)", status)
+			}
 		}
 		parts = append(parts, line)
 	}
@@ -175,9 +184,15 @@ func buildGitHubMarkdown(data Data) string {
 }
 
 func writeGitHubAnnotations(w io.Writer, data Data) {
-	if enabled, ok := coverageGate(data); enabled && !ok {
+	if data.Coverage != nil && data.MinCoverage > 0 && data.Coverage.Total < data.MinCoverage {
 		fmt.Fprintf(w, "::error title=❌ Statement coverage below minimum::%s\n",
 			escapeAnnotationData(fmt.Sprintf("Total statement coverage %.1f%% is below the required %.1f%%", data.Coverage.Total, data.MinCoverage)))
+	}
+	if data.Coverage != nil {
+		for _, failure := range data.Coverage.ThresholdFailures {
+			fmt.Fprintf(w, "::error title=❌ Package coverage below minimum::%s\n",
+				escapeAnnotationData(failure.Message()))
+		}
 	}
 	for _, result := range data.Checks {
 		if result.Passed {
@@ -306,7 +321,16 @@ func buildSummaryMarkdown(data Data) string {
 			if !ok {
 				status = "failed"
 			}
-			line += fmt.Sprintf(" (minimum %.0f%% statements: %s)", data.MinCoverage, status)
+			if data.MinCoverage > 0 {
+				line += fmt.Sprintf(" (minimum %.0f%% statements: %s)", data.MinCoverage, status)
+			}
+			if len(coverageResults.PackageThresholds) > 0 {
+				pkgStatus := "passed"
+				if len(coverageResults.ThresholdFailures) > 0 {
+					pkgStatus = "failed"
+				}
+				line += fmt.Sprintf(" (package thresholds: %s)", pkgStatus)
+			}
 		}
 		lines = append(lines, line)
 	}
@@ -497,7 +521,19 @@ func buildCoverageMarkdown(results *coverage.Results, minCoverage float64) strin
 	}
 	if enabled, _ := coverageGate(Data{Coverage: results, MinCoverage: minCoverage}); enabled {
 		fmt.Fprintln(&b)
-		fmt.Fprintln(&b, gateText(Data{Coverage: results, MinCoverage: minCoverage}))
+		if minCoverage > 0 {
+			fmt.Fprintln(&b, gateText(Data{Coverage: results, MinCoverage: minCoverage}))
+		}
+		if len(results.PackageThresholds) > 0 {
+			if len(results.ThresholdFailures) == 0 {
+				fmt.Fprintln(&b, "Package thresholds: passed")
+			} else {
+				fmt.Fprintln(&b, "Package thresholds failed:")
+				for _, failure := range results.ThresholdFailures {
+					fmt.Fprintf(&b, "- %s\n", failure.Message())
+				}
+			}
+		}
 	}
 	fmt.Fprintln(&b)
 
