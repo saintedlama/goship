@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.4.0](https://github.com/saintedlama/goship/compare/v2.3.1...v2.4.0) (2026-12-13)
+
+
+### Features
+
+* add cross-platform CI and richer action outputs ([#21](https://github.com/saintedlama/goship/issues/21)) ([e23b6d9](https://github.com/saintedlama/goship/commit/e23b6d9c9f13689e151ea31c2547d75d4c4f7d16))
+* add goship.yaml and per-package coverage thresholds ([#24](https://github.com/saintedlama/goship/issues/24)) ([1eed75c](https://github.com/saintedlama/goship/commit/1eed75c1037b2a36bc9f1b12347c0cc1f0aa74a0))
+* add opt in quality tools with better gh check output ([#25](https://github.com/saintedlama/goship/issues/25)) ([80866c6](https://github.com/saintedlama/goship/commit/80866c68668e55ee780d945bd75361aa3e14d94d))
+
 ## [2.3.1](https://github.com/saintedlama/goship/compare/v2.3.0...v2.3.1) (2026-12-12)
 
 
