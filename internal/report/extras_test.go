@@ -3,11 +3,13 @@ package report
 import (
 	"bytes"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/coverage"
@@ -436,6 +438,9 @@ func TestCleanTestOutput(t *testing.T) {
 }
 
 func TestGitHubAnnotations_CheckDiagnostics(t *testing.T) {
+	cwd, err := os.Getwd()
+	require.NoError(t, err)
+	t.Setenv("GITHUB_WORKSPACE", cwd)
 	var buf bytes.Buffer
 	writeGitHubAnnotations(&buf, Data{Checks: []check.Result{{
 		Name:   "staticcheck",
