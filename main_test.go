@@ -233,7 +233,7 @@ func TestRun_ErrorBranches(t *testing.T) {
 		want     string
 		wantCode int
 	}{
-		{"unknown flag", []string{"--unknown"}, "unknown flag", 80},
+		{"unknown flag", []string{"--unknown"}, "unknown flag", 1},
 		{"reserved json", []string{"--gotest-json"}, "-json is managed", 1},
 		{"raw and packages", []string{"--packages", "./pkg", "--", "-race"}, "--packages cannot be combined", 1},
 		{"bad format", []string{"--format", "bad"}, "unknown format", 1},

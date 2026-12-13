@@ -63,9 +63,24 @@ outputs:
   passed:
     description: 'Whether tests, repository checks, and the statement coverage gate passed (true or false)'
     value: ${{ steps.run.outputs.passed }}
+  tests-passed:
+    description: 'Number of passing test cases'
+    value: ${{ steps.run.outputs.tests-passed }}
+  tests-failed:
+    description: 'Number of failing test cases'
+    value: ${{ steps.run.outputs.tests-failed }}
+  tests-skipped:
+    description: 'Number of skipped test cases'
+    value: ${{ steps.run.outputs.tests-skipped }}
   coverage:
     description: 'Total statement coverage percentage with one decimal (empty when statement coverage is disabled)'
     value: ${{ steps.run.outputs.coverage }}
+  coverage-covered:
+    description: 'Covered statement count (empty when statement coverage is disabled)'
+    value: ${{ steps.run.outputs.coverage-covered }}
+  coverage-total:
+    description: 'Total statement count (empty when statement coverage is disabled)'
+    value: ${{ steps.run.outputs.coverage-total }}
   flaky:
     description: 'Number of tests that failed initially but passed on rerun'
     value: ${{ steps.run.outputs.flaky }}
@@ -126,6 +141,7 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         ACTION_REF: ${{ github.action_ref }}
         ACTION_REPO: ${{ github.action_repository }}
+        GITHUB_TOKEN: ${{ github.token }}
         RUNNER_OS: ${{ runner.os }}
         RUNNER_ARCH: ${{ runner.arch }}
         RUNNER_TEMP: ${{ runner.temp }}

@@ -25,7 +25,7 @@ GoShip is scoped to **test execution, statement coverage, and repository hygiene
 | `internal/coverage` | Statement coverage profile parsing, per-package aggregation, and package exclusion |
 | `internal/report` | Live formatters and end-of-run reporters (terminal, github, gitlab) selected through a registry |
 | `internal/export` | File exporters |
-| `.github/workflows` | `ci.yml` (dogfoods the action with `uses: ./`), `release.yml` (release-please, cross-platform binaries, checksums, floating major tag) |
+| `.github/workflows` | `ci.yml` (dogfoods the action on Linux, macOS, and Windows), `release.yml` (release-please, cross-platform binaries, checksums, floating major tag) |
 | `scripts/run-action.sh` | Composite action runner (downloads or builds the binary, forwards inputs, execs GoShip) |
 
 ## Usage

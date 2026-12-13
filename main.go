@@ -188,9 +188,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout)
 		}
 		parser.Errorf("%s", err)
-		if errors.As(err, &parseErr) {
-			return parseErr.ExitCode()
-		}
 		return 1
 	}
 

@@ -15,8 +15,15 @@ func WriteGitHubOutputs(outputPath string, res Result) error {
 
 	var b strings.Builder
 	writeOutputLine(&b, "passed", fmt.Sprintf("%t", res.Passed()))
+	if res.Test != StatusDisabled {
+		writeOutputLine(&b, "tests-passed", fmt.Sprintf("%d", res.TestsPassed))
+		writeOutputLine(&b, "tests-failed", fmt.Sprintf("%d", res.TestsFailed))
+		writeOutputLine(&b, "tests-skipped", fmt.Sprintf("%d", res.TestsSkipped))
+	}
 	if res.HasCoverage {
 		writeOutputLine(&b, "coverage", fmt.Sprintf("%.1f", res.CoveragePct))
+		writeOutputLine(&b, "coverage-covered", fmt.Sprintf("%d", res.CoverageCovered))
+		writeOutputLine(&b, "coverage-total", fmt.Sprintf("%d", res.CoverageTotal))
 	}
 	writeOutputLine(&b, "flaky", fmt.Sprintf("%d", res.Flaky))
 	writeOutputLine(&b, "export-dir", res.ExportDir)

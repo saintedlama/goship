@@ -82,6 +82,11 @@ func TestRun_CoverageGate(t *testing.T) {
 	assert.False(t, res.Passed())
 	assert.True(t, res.HasCoverage)
 	assert.Less(t, res.CoveragePct, 95.0)
+	assert.Equal(t, 1, res.TestsPassed)
+	assert.Equal(t, 0, res.TestsFailed)
+	assert.Positive(t, res.CoverageCovered)
+	assert.Positive(t, res.CoverageTotal)
+	assert.Less(t, res.CoverageCovered, res.CoverageTotal)
 	assert.Contains(t, buf.String(), "Statement coverage below minimum")
 
 	buf.Reset()
@@ -240,4 +245,6 @@ func TestRun_WithoutRerunFlakyTestFails(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, res.Passed())
 	assert.Equal(t, 0, res.Flaky)
+	assert.Equal(t, 0, res.TestsPassed)
+	assert.Equal(t, 1, res.TestsFailed)
 }
