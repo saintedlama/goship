@@ -228,6 +228,42 @@ func TestRun_RerunFailsMarksFlaky(t *testing.T) {
 	assert.Contains(t, buf.String(), "1 flaky")
 }
 
+func TestRun_PackageThreshold(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test")
+	}
+	dir := writeModule(t, map[string]string{
+		"go.mod":    "module example.com/m\n\ngo 1.27.1\n",
+		"m.go":      halfCovered,
+		"m_test.go": halfCoveredTest,
+	})
+
+	var buf bytes.Buffer
+	res, err := Run(Config{
+		WorkingDirectory: dir,
+		Coverage:         true,
+		PackageThreshold: map[string]float64{"example.com/m": 50},
+		Reporter:         quietReporter(&buf),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusFailed, res.Coverage)
+	assert.False(t, res.Passed())
+	assert.Contains(t, buf.String(), "Package thresholds failed:")
+	assert.Contains(t, buf.String(), "example.com/m:")
+
+	buf.Reset()
+	res, err = Run(Config{
+		WorkingDirectory: dir,
+		Coverage:         true,
+		PackageThreshold: map[string]float64{"example.com/m": 10},
+		Reporter:         quietReporter(&buf),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusPassed, res.Coverage)
+	assert.True(t, res.Passed())
+	assert.Contains(t, buf.String(), "package thresholds: passed")
+}
+
 func TestRun_WithoutRerunFlakyTestFails(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs go test")

@@ -40,6 +40,17 @@ func covResults(total float64) *coverage.Results {
 }
 
 func TestCoverageGate(t *testing.T) {
+	thresholdPass := covResults(90)
+	thresholdPass.PackageThresholds = map[string]float64{"example.com/m/pkg": 80}
+	thresholdFail := covResults(90)
+	thresholdFail.PackageThresholds = map[string]float64{"example.com/m/pkg": 95}
+	thresholdFail.ThresholdFailures = []coverage.ThresholdFailure{{
+		Pattern: "example.com/m/pkg",
+		Package: "example.com/m/pkg",
+		Percent: 90,
+		Minimum: 95,
+	}}
+
 	cases := []struct {
 		name        string
 		data        Data
@@ -50,6 +61,8 @@ func TestCoverageGate(t *testing.T) {
 		{"no coverage", Data{MinCoverage: 80}, false, true},
 		{"pass", Data{Coverage: covResults(80), MinCoverage: 80}, true, true},
 		{"fail", Data{Coverage: covResults(79.9), MinCoverage: 80}, true, false},
+		{"package thresholds pass", Data{Coverage: thresholdPass}, true, true},
+		{"package thresholds fail", Data{Coverage: thresholdFail}, true, false},
 	}
 	for _, tc := range cases {
 		enabled, passed := coverageGate(tc.data)
@@ -120,6 +133,41 @@ func TestTerminal_CoverageGate(t *testing.T) {
 	if strings.Contains(off, "minimum") {
 		t.Errorf("gate must be hidden when disabled:\n%s", off)
 	}
+}
+
+func TestTerminal_PackageThresholds(t *testing.T) {
+	cov := covResults(90)
+	cov.PackageThresholds = map[string]float64{"example.com/m/pkg": 95}
+	cov.ThresholdFailures = []coverage.ThresholdFailure{{
+		Pattern: "example.com/m/pkg",
+		Package: "example.com/m/pkg",
+		Percent: 90,
+		Minimum: 95,
+	}}
+
+	out := renderTerminal(t, Data{Coverage: cov})
+	assert.Contains(t, out, "example.com/m/pkg: 90.0% < 95.0% minimum")
+	assert.Contains(t, out, "Statement coverage below minimum")
+}
+
+func TestGitHubMarkdown_PackageThresholds(t *testing.T) {
+	cov := covResults(90)
+	cov.PackageThresholds = map[string]float64{"example.com/m/pkg": 95}
+	cov.ThresholdFailures = []coverage.ThresholdFailure{{
+		Pattern: "example.com/m/pkg",
+		Package: "example.com/m/pkg",
+		Percent: 90,
+		Minimum: 95,
+	}}
+
+	md := buildGitHubMarkdown(Data{Coverage: cov})
+	assert.Contains(t, md, "package thresholds: failed")
+	assert.Contains(t, md, "Package thresholds failed:")
+	assert.Contains(t, md, "example.com/m/pkg: 90.0% < 95.0% minimum")
+
+	var annotations bytes.Buffer
+	writeGitHubAnnotations(&annotations, Data{Coverage: cov})
+	assert.Contains(t, annotations.String(), "Package coverage below minimum")
 }
 
 func TestTerminal_Checks(t *testing.T) {

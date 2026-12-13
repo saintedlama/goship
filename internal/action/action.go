@@ -63,15 +63,16 @@ func (r Result) Passed() bool {
 // Config holds configuration for running GoShip test and coverage checks.
 type Config struct {
 	WorkingDirectory string
-	Coverage         bool     // whether to collect and report coverage
-	TestArgs         []string // raw go test flags
-	Packages         []string // package patterns to test; empty defaults to ./...
-	RawArgs          bool     // TestArgs is the complete go test argument list
-	Checks           []string // repository checks to run: gofmt, vet, tidy
-	CoverageIgnore   []string // package patterns to exclude from coverage
-	MinCoverage      float64  // minimum total statement coverage percentage; 0 disables the gate
-	RerunFails       int      // rerun failed tests up to N times; 0 disables
-	Slowest          int      // number of slowest tests to list; 0 disables
+	Coverage         bool               // whether to collect and report coverage
+	TestArgs         []string           // raw go test flags
+	Packages         []string           // package patterns to test; empty defaults to ./...
+	RawArgs          bool               // TestArgs is the complete go test argument list
+	Checks           []string           // repository checks to run: gofmt, vet, tidy
+	CoverageIgnore   []string           // package patterns to exclude from coverage
+	MinCoverage      float64            // minimum total statement coverage percentage; 0 disables the gate
+	PackageThreshold map[string]float64 // minimum statement coverage per package pattern
+	RerunFails       int                // rerun failed tests up to N times; 0 disables
+	Slowest          int                // number of slowest tests to list; 0 disables
 	ModulePath       string
 	Formatter        report.TestFormatter
 	Reporter         report.Reporter
@@ -119,8 +120,13 @@ func Run(cfg Config) (Result, error) {
 		res.HasCoverage = true
 		res.CoveragePct = coverageResults.Total
 		res.CoverageCovered, res.CoverageTotal = statementCounts(coverageResults)
+		coverageResults.ApplyThresholds(cfg.PackageThreshold)
 		if cfg.MinCoverage > 0 && coverageResults.Total < cfg.MinCoverage {
 			slog.Warn("coverage below minimum", "total", coverageResults.Total, "minimum", cfg.MinCoverage)
+			res.Coverage = StatusFailed
+		}
+		if len(coverageResults.ThresholdFailures) > 0 {
+			slog.Warn("package coverage below minimum", "failures", len(coverageResults.ThresholdFailures))
 			res.Coverage = StatusFailed
 		}
 	}

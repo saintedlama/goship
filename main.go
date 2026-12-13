@@ -13,6 +13,7 @@ import (
 
 	"github.com/saintedlama/goship/v2/internal/action"
 	"github.com/saintedlama/goship/v2/internal/check"
+	"github.com/saintedlama/goship/v2/internal/config"
 	"github.com/saintedlama/goship/v2/internal/export"
 	"github.com/saintedlama/goship/v2/internal/report"
 )
@@ -26,22 +27,23 @@ var (
 var errTestsFailed = errors.New("tests failed")
 
 type CLI struct {
-	Dir            string           `short:"C" default:"." env:"WORKING_DIRECTORY" help:"Working directory to run tests in."`
-	Format         string           `short:"f" default:"auto" env:"GOSHIP_FORMAT" help:"Live test output format (auto, pkgname, testname, dots, github, quiet)."`
-	Reporter       string           `short:"o" default:"auto" env:"GOSHIP_REPORTER" help:"Stdout/CI reporter (auto, terminal, github, gitlab)."`
-	Export         []string         `short:"e" default:"junit,cobertura,lcov" env:"GOSHIP_EXPORTS" help:"File exporters (junit, opentest, ctrf, tap, cobertura, lcov, coverprofile, jacoco, clover, all, none)."`
-	ExportDir      string           `default:"reports" env:"GOSHIP_EXPORT_DIR" help:"Directory to write exported report files."`
-	Coverage       bool             `default:"true" negatable:"" env:"COVERAGE" help:"Collect and report statement coverage."`
-	MinCoverage    float64          `name:"min-coverage" default:"0" env:"GOSHIP_MIN_COVERAGE" help:"Fail when total statement coverage is below this percentage (0 disables)."`
-	RerunFails     int              `name:"rerun-fails" default:"0" env:"GOSHIP_RERUN_FAILS" help:"Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables)."`
-	Slowest        int              `default:"5" env:"GOSHIP_SLOWEST" help:"Number of slowest tests to list in the summary (0 disables)."`
-	Checks         []string         `name:"checks" default:"gofmt,vet,tidy" env:"GOSHIP_CHECKS" help:"Repository checks (gofmt, vet, tidy; use none to disable)."`
-	NoChecks       bool             `name:"no-checks" help:"Disable repository checks."`
-	CoverageIgnore []string         `name:"coverage-ignore" env:"GOSHIP_COVERAGE_IGNORE" help:"Package patterns to exclude from coverage (repeatable or comma-separated)."`
-	NoColor        bool             `env:"NO_COLOR" help:"Disable ANSI color output."`
-	Verbose        bool             `short:"v" default:"false" help:"Enable verbose diagnostic logging."`
-	Version        kong.VersionFlag `help:"Print version information."`
-	Packages       []string         `name:"packages" env:"GOSHIP_PACKAGES" help:"Package patterns to test (default ./...)."`
+	Dir              string             `short:"C" default:"." env:"WORKING_DIRECTORY" help:"Working directory to run tests in."`
+	Format           string             `short:"f" default:"auto" env:"GOSHIP_FORMAT" help:"Live test output format (auto, pkgname, testname, dots, github, quiet)."`
+	Reporter         string             `short:"o" default:"auto" env:"GOSHIP_REPORTER" help:"Stdout/CI reporter (auto, terminal, github, gitlab)."`
+	Export           []string           `short:"e" default:"junit,cobertura,lcov" env:"GOSHIP_EXPORTS" help:"File exporters (junit, opentest, ctrf, tap, cobertura, lcov, coverprofile, jacoco, clover, all, none)."`
+	ExportDir        string             `default:"reports" env:"GOSHIP_EXPORT_DIR" help:"Directory to write exported report files."`
+	Coverage         bool               `default:"true" negatable:"" env:"COVERAGE" help:"Collect and report statement coverage."`
+	MinCoverage      float64            `name:"min-coverage" default:"0" env:"GOSHIP_MIN_COVERAGE" help:"Fail when total statement coverage is below this percentage (0 disables)."`
+	RerunFails       int                `name:"rerun-fails" default:"0" env:"GOSHIP_RERUN_FAILS" help:"Re-run failed tests up to N times; tests that then pass are reported as flaky (0 disables)."`
+	Slowest          int                `default:"5" env:"GOSHIP_SLOWEST" help:"Number of slowest tests to list in the summary (0 disables)."`
+	Checks           []string           `name:"checks" default:"gofmt,vet,tidy" env:"GOSHIP_CHECKS" help:"Repository checks (gofmt, vet, tidy; use none to disable)."`
+	NoChecks         bool               `name:"no-checks" help:"Disable repository checks."`
+	CoverageIgnore   []string           `name:"coverage-ignore" env:"GOSHIP_COVERAGE_IGNORE" help:"Package patterns to exclude from coverage (repeatable or comma-separated)."`
+	PackageThreshold map[string]float64 `name:"package-threshold" env:"GOSHIP_PACKAGE_THRESHOLD" help:"Minimum statement coverage per package pattern (repeatable pkg=95; supports globs)."`
+	NoColor          bool               `env:"NO_COLOR" help:"Disable ANSI color output."`
+	Verbose          bool               `short:"v" default:"false" help:"Enable verbose diagnostic logging."`
+	Version          kong.VersionFlag   `help:"Print version information."`
+	Packages         []string           `name:"packages" env:"GOSHIP_PACKAGES" help:"Package patterns to test (default ./...)."`
 
 	TestArgs []string `kong:"-"`
 	RawArgs  bool     `kong:"-"`
@@ -84,6 +86,17 @@ func (c *CLI) Run() error {
 	}
 	if c.MinCoverage > 0 && !c.Coverage {
 		return errors.New("--min-coverage requires coverage collection (remove --no-coverage)")
+	}
+	if len(c.PackageThreshold) > 0 && !c.Coverage {
+		return errors.New("--package-threshold requires coverage collection (remove --no-coverage)")
+	}
+	for pattern, minimum := range c.PackageThreshold {
+		if strings.TrimSpace(pattern) == "" {
+			return errors.New("--package-threshold package pattern must not be empty")
+		}
+		if minimum < 0 || minimum > 100 {
+			return fmt.Errorf("--package-threshold %s must be between 0 and 100, got %g", pattern, minimum)
+		}
 	}
 	if c.RerunFails < 0 || c.Slowest < 0 {
 		return errors.New("--rerun-fails and --slowest must not be negative")
@@ -132,6 +145,7 @@ func (c *CLI) Run() error {
 		RawArgs:          c.RawArgs,
 		Checks:           checks,
 		CoverageIgnore:   normalizePackages(c.CoverageIgnore),
+		PackageThreshold: c.PackageThreshold,
 		ModulePath:       modPath,
 		Formatter:        fmtr,
 		Reporter:         rep,
@@ -167,7 +181,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	var cli CLI
 	cli.Stdout = stdout
 	cli.Stderr = stderr
-	parser, err := kong.New(&cli,
+	options := []kong.Option{
 		kong.Name("goship"),
 		kong.Description("Run Go tests, statement coverage, and repository checks with shipshape terminal, CI, and file reporting. Pass go test flags with --gotest-FLAG (for example --gotest-race) and package patterns with --packages."),
 		kong.UsageOnError(),
@@ -175,7 +189,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		kong.Vars{
 			"version": fmt.Sprintf("goship %s (commit: %s, built: %s)", version, commit, date),
 		},
-	)
+	}
+	if paths := config.Paths(goshipArgs, os.Getenv); len(paths) > 0 {
+		options = append(options, kong.Configuration(config.Loader, paths...))
+	}
+	parser, err := kong.New(&cli, options...)
 	if err != nil {
 		fmt.Fprintf(stderr, "goship: %v\n", err)
 		return 1
