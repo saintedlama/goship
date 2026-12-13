@@ -167,7 +167,7 @@ func TestCLI_Run_Validation(t *testing.T) {
 		{"package threshold empty pattern", CLI{Coverage: true, PackageThreshold: map[string]float64{"": 90}}},
 		{"negative reruns", CLI{RerunFails: -1}},
 		{"negative slowest", CLI{Slowest: -1}},
-		{"bad checks", CLI{Checks: []string{"staticcheck"}}},
+		{"bad checks", CLI{Checks: []string{"revive"}}},
 		{"bad format", CLI{Format: "bad"}},
 		{"bad reporter", CLI{Reporter: "bad"}},
 		{"bad export", CLI{Export: []string{"bad"}}},

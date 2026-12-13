@@ -233,15 +233,47 @@ go vet ./...            # static analysis
 go mod tidy -diff       # module tidiness, without modifying go.mod/go.sum
 ```
 
+Optional external checks are built in:
+
+```bash
+staticcheck ./...       # honnef.co/go/tools
+deadcode -test ./...    # golang.org/x/tools
+```
+
+Enable them with `--checks` or `goship.yaml`:
+
+```yaml
+checks:
+  gofmt: true
+  vet: true
+  tidy: true
+  staticcheck:
+    version: v0.8.2
+    packages:
+      - ./...
+  deadcode:
+    version: v0.50.0
+    args:
+      - -test
+    packages:
+      - ./...
+```
+
 - `--checks gofmt,vet,tidy` chooses the checks.
+- `--checks default` is shorthand for `gofmt,vet,tidy`.
+- `--checks all` enables every built-in check: `gofmt,vet,tidy,staticcheck,deadcode`.
 - `--checks gofmt` runs only formatting.
+- `--checks staticcheck,deadcode` uses GoShip's pinned default tool versions.
 - `--checks none` or `--no-checks` disables all checks.
+- Per-check `packages` override the global package patterns.
+- GoShip pins default tool versions (`staticcheck v0.8.2`, `deadcode v0.50.0`); override them with `version`.
+- Lint findings are emitted as file/line/column annotations where the tool output provides a source location.
 - Any failed check fails the run and appears in the Checks section, GitHub summary, annotations, and GitLab log section.
 
 ```yaml
 - uses: saintedlama/goship@v2
   with:
-    checks: gofmt,vet,tidy
+    checks: gofmt,vet,tidy,staticcheck,deadcode
 ```
 
 ### Minimum Statement Coverage
@@ -419,9 +451,19 @@ GoShip reads `goship.yaml` (or `.goship.yaml`, `goship.yml`, `.goship.yml`) from
 packages:
   - ./...
 checks:
-  - gofmt
-  - vet
-  - tidy
+  gofmt: true
+  vet: true
+  tidy: true
+  staticcheck:
+    version: v0.8.2
+    packages:
+      - ./...
+  deadcode:
+    version: v0.50.0
+    args:
+      - -test
+    packages:
+      - ./...
 format: github
 rerun-fails: 1
 
@@ -434,7 +476,7 @@ coverage:
     example.com/m/internal/action: 90
 ```
 
-Top-level keys use flag names (`min-coverage`, `coverage-ignore`, and so on). Under `coverage`, GoShip accepts `min`, `packages`, `ignore`, and `enabled`. `coverage.packages` uses the same pattern matching as `--coverage-ignore`; a pattern that matches no package fails the gate. The GitHub Action reads the file from its `working-directory` automatically.
+Top-level keys use flag names (`min-coverage`, `coverage-ignore`, and so on). Under `coverage`, GoShip accepts `min`, `packages`, `ignore`, and `enabled`. `checks` accepts either a list of names or a mapping with per-check options, plus the `default` and `all` aliases. `coverage.packages` uses the same pattern matching as `--coverage-ignore`; a pattern that matches no package fails the gate. The GitHub Action reads the file from its `working-directory` automatically.
 
 ### Passing `go test` arguments
 
@@ -490,7 +532,7 @@ GoShip flags have matching environment variables, except `--verbose`, `--help`, 
 | `--package-threshold` | `GOSHIP_PACKAGE_THRESHOLD` | | Minimum statement coverage per package pattern (repeatable `pkg=95`) |
 | `--rerun-fails` | `GOSHIP_RERUN_FAILS` | `0` | Re-run failed tests up to N times (`0` disables) |
 | `--slowest` | `GOSHIP_SLOWEST` | `5` | Number of slowest tests to list (`0` disables) |
-| `--checks` | `GOSHIP_CHECKS` | `gofmt,vet,tidy` | Repository checks: `gofmt`, `vet`, `tidy`, `none` |
+| `--checks` | `GOSHIP_CHECKS` | `gofmt,vet,tidy` | Repository checks: `default`, `all`, `gofmt`, `vet`, `tidy`, `staticcheck`, `deadcode`, `none` |
 | `--no-checks` | | off | Disable repository checks |
 | `--no-color` | `NO_COLOR` | off | Disable ANSI colors |
 | `-v`, `--verbose` | | off | Verbose diagnostic logging to stderr |
@@ -515,7 +557,7 @@ Exit codes: `0` success, `1` test failures, failed checks, build errors, a misse
 | `coverage-ignore` | empty | Package patterns to exclude from coverage (comma-separated) |
 | `rerun-fails` | GoShip default (`0`) | Re-run failed tests up to N times; tests that then pass are reported as flaky (`0` disables) |
 | `slowest` | GoShip default (`5`) | Number of slowest tests to list in the summary (`0` disables) |
-| `checks` | GoShip default (`gofmt,vet,tidy`) | Repository checks (`gofmt`, `vet`, `tidy`; comma-separated; `none` disables) |
+| `checks` | GoShip default (`gofmt,vet,tidy`) | Repository checks (`default`, `all`, `gofmt`, `vet`, `tidy`, `staticcheck`, `deadcode`; comma-separated; `none` disables) |
 | `format` | GoShip default (`auto`) | Live output format (`auto`, `pkgname`, `testname`, `dots`, `github`, `quiet`) |
 | `reporter` | GoShip default (`auto`) | End-of-run reporter (`auto`, `terminal`, `github`, `gitlab`) |
 | `export` | GoShip default (`junit,cobertura,lcov`) | File exporters (see [Exported Reports](#-exported-reports)) |
@@ -590,12 +632,12 @@ Prerequisite: [Go](https://go.dev) (see `go.mod` for the version).
 
 ```bash
 make build                    # compiles to bin/goship
-make test                     # runs the tests with goship itself, enforcing the statement coverage gate
+make test                     # runs the tests with goship itself and all checks
 make test MIN_COVERAGE=80     # override the minimum statement coverage (default 75)
 make run WORKING_DIRECTORY=.  # build and run against a directory
 ```
 
-Before finishing a change, also run `go vet ./...` and `gofmt -l .`. CI runs the same gate on every push and pull request (`min-coverage: 75`, `rerun-fails: 1`).
+Before finishing a change, also run `go vet ./...` and `gofmt -l .`. CI runs the same gate on every push and pull request (`min-coverage: 75`, `rerun-fails: 1`, `checks: all`).
 
 ---
 

@@ -63,16 +63,17 @@ func (r Result) Passed() bool {
 // Config holds configuration for running GoShip test and coverage checks.
 type Config struct {
 	WorkingDirectory string
-	Coverage         bool               // whether to collect and report coverage
-	TestArgs         []string           // raw go test flags
-	Packages         []string           // package patterns to test; empty defaults to ./...
-	RawArgs          bool               // TestArgs is the complete go test argument list
-	Checks           []string           // repository checks to run: gofmt, vet, tidy
-	CoverageIgnore   []string           // package patterns to exclude from coverage
-	MinCoverage      float64            // minimum total statement coverage percentage; 0 disables the gate
-	PackageThreshold map[string]float64 // minimum statement coverage per package pattern
-	RerunFails       int                // rerun failed tests up to N times; 0 disables
-	Slowest          int                // number of slowest tests to list; 0 disables
+	Coverage         bool                  // whether to collect and report coverage
+	TestArgs         []string              // raw go test flags
+	Packages         []string              // package patterns to test; empty defaults to ./...
+	RawArgs          bool                  // TestArgs is the complete go test argument list
+	Checks           []string              // repository checks to run: gofmt, vet, tidy, staticcheck, deadcode
+	CheckTools       map[string]check.Tool // optional per-check tool configuration
+	CoverageIgnore   []string              // package patterns to exclude from coverage
+	MinCoverage      float64               // minimum total statement coverage percentage; 0 disables the gate
+	PackageThreshold map[string]float64    // minimum statement coverage per package pattern
+	RerunFails       int                   // rerun failed tests up to N times; 0 disables
+	Slowest          int                   // number of slowest tests to list; 0 disables
 	ModulePath       string
 	Formatter        report.TestFormatter
 	Reporter         report.Reporter
@@ -97,7 +98,7 @@ func Run(cfg Config) (Result, error) {
 	}
 
 	if len(cfg.Checks) > 0 {
-		res.Checks = check.Run(".", cfg.Checks, cfg.Packages)
+		res.Checks = check.RunWithTools(".", cfg.Checks, cfg.Packages, cfg.CheckTools)
 	}
 
 	testResults, coverageResults, err := runTests(cfg)

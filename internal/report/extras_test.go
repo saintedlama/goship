@@ -3,11 +3,13 @@ package report
 import (
 	"bytes"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/saintedlama/goship/v2/internal/check"
 	"github.com/saintedlama/goship/v2/internal/coverage"
@@ -433,4 +435,39 @@ func TestCleanTestOutput(t *testing.T) {
 	assert.Equal(t, []string{"foo_test.go:10: expected 1"}, cleanTestOutput(lines, "TestBad"))
 
 	assert.Equal(t, []string{"=== RUN   Other"}, cleanTestOutput([]string{"=== RUN   Other", ""}, "TestBad"))
+}
+
+func TestGitHubAnnotations_CheckDiagnostics(t *testing.T) {
+	cwd, err := os.Getwd()
+	require.NoError(t, err)
+	t.Setenv("GITHUB_WORKSPACE", cwd)
+	var buf bytes.Buffer
+	writeGitHubAnnotations(&buf, Data{Checks: []check.Result{{
+		Name:   "staticcheck",
+		Output: "main.go:7:6: func unused is unused (U1000)",
+		Diagnostics: []check.Diagnostic{{
+			Path:    "main.go",
+			Line:    7,
+			Column:  6,
+			Message: "func unused is unused (U1000)",
+		}},
+	}}})
+
+	out := buf.String()
+	assert.Contains(t, out, "::error file=main.go,line=7,col=6,title=staticcheck::func unused is unused (U1000)")
+}
+
+func TestGitHubAnnotations_CheckDiagnosticLimit(t *testing.T) {
+	diagnostics := make([]check.Diagnostic, 12)
+	for i := range diagnostics {
+		diagnostics[i] = check.Diagnostic{Path: "main.go", Line: i + 1, Column: 1, Message: "finding"}
+	}
+
+	var buf bytes.Buffer
+	writeGitHubAnnotations(&buf, Data{Checks: []check.Result{{
+		Name:        "staticcheck",
+		Diagnostics: diagnostics,
+	}}})
+
+	assert.Equal(t, maxCheckAnnotations, strings.Count(buf.String(), "::error file="))
 }
