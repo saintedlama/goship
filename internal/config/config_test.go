@@ -9,10 +9,13 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/saintedlama/goship/v2/internal/check"
 )
 
 type testCLI struct {
 	Packages         []string           `name:"packages"`
+	Checks           []string           `name:"checks"`
 	MinCoverage      float64            `name:"min-coverage" default:"0" env:"GOSHIP_MIN_COVERAGE"`
 	PackageThreshold map[string]float64 `name:"package-threshold"`
 	CoverageIgnore   []string           `name:"coverage-ignore"`
@@ -68,6 +71,84 @@ rerun-fails: 2
 	assert.Equal(t, 80.0, cli.MinCoverage)
 	assert.Equal(t, map[string]float64{"example.com/m/report": 92}, cli.PackageThreshold)
 	assert.Equal(t, 2, cli.RerunFails)
+}
+
+func TestLoader_ChecksMap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "goship.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(`
+checks:
+  gofmt: true
+  vet: true
+  tidy: true
+  staticcheck:
+    version: v0.8.2
+    packages:
+      - ./...
+  deadcode:
+    version: v0.50.0
+    args:
+      - -test
+`), 0o600))
+
+	var cli testCLI
+	parser, err := kong.New(&cli, kong.Configuration(Loader, path))
+	require.NoError(t, err)
+	_, err = parser.Parse(nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"gofmt", "vet", "tidy", "staticcheck", "deadcode"}, cli.Checks)
+
+	tools, err := LoadChecks([]string{path})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]check.Tool{
+		"staticcheck": {Version: "v0.8.2", Packages: []string{"./..."}},
+		"deadcode":    {Version: "v0.50.0", Args: []string{"-test"}},
+	}, tools)
+}
+
+func TestLoader_ChecksListShorthand(t *testing.T) {
+	cli := loadConfig(t, "checks: [gofmt, staticcheck, deadcode]\n")
+	assert.Equal(t, []string{"gofmt", "staticcheck", "deadcode"}, cli.Checks)
+}
+
+func TestLoader_ChecksFalseDisables(t *testing.T) {
+	cli := loadConfig(t, "checks:\n  gofmt: true\n  vet: false\n  staticcheck: false\n")
+	assert.Equal(t, []string{"gofmt"}, cli.Checks)
+}
+
+func TestLoader_ChecksInvalid(t *testing.T) {
+	_, err := Loader(strings.NewReader("checks:\n  revive: true\n"))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `unknown check "revive"`)
+
+	_, err = Loader(strings.NewReader("checks:\n  gofmt:\n    version: v1\n"))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `check "gofmt" does not accept options`)
+}
+
+func TestLoadChecks_LaterFileOverrides(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "goship.yaml")
+	second := filepath.Join(dir, "override.yaml")
+	require.NoError(t, os.WriteFile(first, []byte(`
+checks:
+  staticcheck:
+    version: v0.8.2
+  deadcode:
+    version: v0.50.0
+`), 0o600))
+	require.NoError(t, os.WriteFile(second, []byte(`
+checks:
+  staticcheck:
+    version: v0.9.0
+  deadcode: false
+`), 0o600))
+
+	tools, err := LoadChecks([]string{first, second})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]check.Tool{
+		"staticcheck": {Version: "v0.9.0"},
+	}, tools)
 }
 
 func TestLoader_Precedence(t *testing.T) {
@@ -182,4 +263,135 @@ func TestWorkingDirectory(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
+}
+
+func TestLoader_ChecksString(t *testing.T) {
+	cli := loadConfig(t, "checks: gofmt, staticcheck\n")
+	assert.Equal(t, []string{"gofmt", "staticcheck"}, cli.Checks)
+}
+
+func TestLoader_ChecksNil(t *testing.T) {
+	cli := loadConfig(t, "checks:\n")
+	assert.Empty(t, cli.Checks)
+}
+
+func TestLoader_ChecksInvalidType(t *testing.T) {
+	_, err := Loader(strings.NewReader("checks: 3\n"))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "checks must be a list or mapping")
+}
+
+func TestLoader_CheckArgsAndPackages(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "goship.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(`
+checks:
+  staticcheck:
+    args: [-checks=all]
+    packages: ./internal/...
+  deadcode: v0.51.0
+`), 0o600))
+
+	tools, err := LoadChecks([]string{path})
+	require.NoError(t, err)
+	assert.Equal(t, check.Tool{
+		Args:     []string{"-checks=all"},
+		Packages: []string{"./internal/..."},
+	}, tools["staticcheck"])
+	assert.Equal(t, "v0.51.0", tools["deadcode"].Version)
+}
+
+func TestLoadChecks_Errors(t *testing.T) {
+	_, err := LoadChecks([]string{filepath.Join(t.TempDir(), "missing.yaml")})
+	require.Error(t, err)
+
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.yaml")
+	require.NoError(t, os.WriteFile(bad, []byte("checks: [\n"), 0o600))
+	_, err = LoadChecks([]string{bad})
+	require.Error(t, err)
+}
+
+func TestLoadChecks_NoChecks(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "goship.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("packages: ./...\n"), 0o600))
+	tools, err := LoadChecks([]string{path})
+	require.NoError(t, err)
+	assert.Nil(t, tools)
+}
+
+func TestParseChecks_Values(t *testing.T) {
+	names, tools, disabled, err := parseChecks([]any{"gofmt", "staticcheck"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"gofmt", "staticcheck"}, names)
+	assert.Nil(t, tools)
+	assert.Nil(t, disabled)
+
+	_, _, _, err = parseChecks([]any{"gofmt", 3})
+	require.Error(t, err)
+
+	_, _, _, err = parseChecks(3)
+	require.Error(t, err)
+
+	_, _, _, err = parseChecks(map[any]any{1: "gofmt"})
+	require.Error(t, err)
+}
+
+func TestParseTool_Errors(t *testing.T) {
+	_, err := parseTool("staticcheck", map[string]any{"version": 3})
+	require.Error(t, err)
+
+	_, err = parseTool("staticcheck", map[string]any{"args": 3})
+	require.Error(t, err)
+
+	_, err = parseTool("staticcheck", map[string]any{"packages": []any{3}})
+	require.Error(t, err)
+
+	_, err = parseTool("staticcheck", map[string]any{"nope": true})
+	require.Error(t, err)
+}
+
+func TestParseCheckMap_Values(t *testing.T) {
+	names, _, _, err := parseCheckMap(map[string]any{"gofmt": map[string]any{}})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"gofmt"}, names)
+
+	_, _, _, err = parseCheckMap(map[string]any{"gofmt": map[any]any{"version": "v1"}})
+	require.Error(t, err)
+
+	_, _, _, err = parseCheckMap(map[string]any{"gofmt": 3})
+	require.Error(t, err)
+}
+
+func TestToStrings(t *testing.T) {
+	got, err := toStrings("a")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a"}, got)
+
+	got, err = toStrings([]string{"a", "b"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "b"}, got)
+
+	_, err = toStrings(3)
+	require.Error(t, err)
+}
+
+func TestLoader_ChecksAliases(t *testing.T) {
+	cli := loadConfig(t, "checks: [default]\n")
+	assert.Equal(t, []string{"default"}, cli.Checks)
+	names, err := check.Normalize(cli.Checks, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"gofmt", "vet", "tidy"}, names)
+
+	cli = loadConfig(t, "checks: [all]\n")
+	assert.Equal(t, []string{"all"}, cli.Checks)
+	names, err = check.Normalize(cli.Checks, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"gofmt", "vet", "tidy", "staticcheck", "deadcode"}, names)
+
+	cli = loadConfig(t, "checks:\n  all: true\n")
+	assert.Equal(t, []string{"all"}, cli.Checks)
+	names, err = check.Normalize(cli.Checks, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"gofmt", "vet", "tidy", "staticcheck", "deadcode"}, names)
 }

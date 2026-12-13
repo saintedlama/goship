@@ -39,7 +39,7 @@ inputs:
     required: false
     default: ''
   checks:
-    description: 'Repository checks (gofmt, vet, tidy; comma-separated; use none to disable; GoShip default: gofmt,vet,tidy)'
+    description: 'Repository checks (default, all, gofmt, vet, tidy, staticcheck, deadcode; comma-separated; use none to disable; GoShip default: gofmt,vet,tidy)'
     required: false
     default: ''
   export:

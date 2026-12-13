@@ -5,6 +5,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -194,15 +195,15 @@ func writeGitHubAnnotations(w io.Writer, data Data) {
 				escapeAnnotationData(failure.Message()))
 		}
 	}
+	remaining := maxCheckAnnotations
 	for _, result := range data.Checks {
 		if result.Passed {
 			continue
 		}
-		msg := result.Output
-		if msg == "" {
-			msg = fmt.Sprintf("%s check failed", result.Name)
+		if remaining <= 0 {
+			break
 		}
-		fmt.Fprintf(w, "::error title=❌ %s check failed::%s\n", result.Name, escapeAnnotationData(msg))
+		remaining -= writeCheckAnnotations(w, result, remaining)
 	}
 	if data.Tests == nil {
 		return
@@ -227,6 +228,63 @@ func writeGitHubAnnotations(w io.Writer, data Data) {
 			}
 		}
 	}
+}
+
+func writeCheckAnnotations(w io.Writer, result check.Result, limit int) int {
+	emitted := 0
+	for _, diagnostic := range result.Diagnostics {
+		if emitted >= limit {
+			return emitted
+		}
+		path := annotationPath(diagnostic.Path)
+		if path == "" {
+			continue
+		}
+		props := fmt.Sprintf("file=%s,line=%d", escapeAnnotationProp(path), diagnostic.Line)
+		if diagnostic.Column > 0 {
+			props += fmt.Sprintf(",col=%d", diagnostic.Column)
+		}
+		props += ",title=" + escapeAnnotationProp(result.Name)
+		fmt.Fprintf(w, "::error %s::%s\n", props, escapeAnnotationData(diagnostic.Message))
+		emitted++
+	}
+	if emitted > 0 {
+		return emitted
+	}
+	msg := result.Output
+	if msg == "" {
+		msg = fmt.Sprintf("%s check failed", result.Name)
+	}
+	fmt.Fprintf(w, "::error title=❌ %s check failed::%s\n", result.Name, escapeAnnotationData(msg))
+	return 1
+}
+
+const maxCheckAnnotations = 10
+
+func annotationPath(file string) string {
+	if file == "" {
+		return ""
+	}
+	file = filepath.FromSlash(file)
+	if filepath.IsAbs(file) {
+		workspace := os.Getenv("GITHUB_WORKSPACE")
+		if workspace == "" {
+			return ""
+		}
+		rel, err := filepath.Rel(workspace, file)
+		if err != nil || strings.HasPrefix(rel, "..") {
+			return ""
+		}
+		return filepath.ToSlash(rel)
+	}
+	if workspace := os.Getenv("GITHUB_WORKSPACE"); workspace != "" {
+		if cwd, err := os.Getwd(); err == nil {
+			if rel, err := filepath.Rel(workspace, filepath.Join(cwd, file)); err == nil && !strings.HasPrefix(rel, "..") {
+				return filepath.ToSlash(rel)
+			}
+		}
+	}
+	return filepath.ToSlash(filepath.Clean(file))
 }
 
 func githubStatus(action string) string {
