@@ -74,7 +74,7 @@ See [README.md](README.md) for all inputs, outputs, and CLI flags.
 
 ## Development Conventions
 
-- Run `make test` (runs goship itself with `--min-coverage 75 --rerun-fails 1`, enforcing statement coverage and the default repository checks), `go vet ./...`, and `gofmt -l .` before finishing a change.
+- Run `make test` (runs goship itself with `--checks all --min-coverage 75 --rerun-fails 1`, enforcing statement coverage and all repository checks including staticcheck/deadcode), `go vet ./...`, and `gofmt -l .` before finishing a change.
 - Keep documentation in sync: when a flag, action input/output, reporter, or exporter changes, update `main.go` help text, `action.yml`, `README.md`, and this file together.
 - Use Conventional Commits; release-please derives versions and the changelog from them. Mark breaking changes with `!` (for example `feat!:`).
 - Files use LF line endings.

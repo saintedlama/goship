@@ -632,12 +632,12 @@ Prerequisite: [Go](https://go.dev) (see `go.mod` for the version).
 
 ```bash
 make build                    # compiles to bin/goship
-make test                     # runs the tests with goship itself, enforcing the statement coverage gate
+make test                     # runs the tests with goship itself and all checks
 make test MIN_COVERAGE=80     # override the minimum statement coverage (default 75)
 make run WORKING_DIRECTORY=.  # build and run against a directory
 ```
 
-Before finishing a change, also run `go vet ./...` and `gofmt -l .`. CI runs the same gate on every push and pull request (`min-coverage: 75`, `rerun-fails: 1`).
+Before finishing a change, also run `go vet ./...` and `gofmt -l .`. CI runs the same gate on every push and pull request (`min-coverage: 75`, `rerun-fails: 1`, `checks: all`).
 
 ---
 

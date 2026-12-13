@@ -9,8 +9,8 @@ build: ## Build the goship binary
 run: build ## Build and run goship locally
 	./$(BIN) -C $(or $(WORKING_DIRECTORY),.)
 
-test: ## Run goship tests with checks and statement coverage MIN_COVERAGE
-	go run . --min-coverage $(MIN_COVERAGE) --rerun-fails 1
+test: ## Run goship tests with all checks and statement coverage MIN_COVERAGE
+	go run . --checks all --min-coverage $(MIN_COVERAGE) --rerun-fails 1
 
 clean: ## Remove build artifacts
 	rm -rf bin/
